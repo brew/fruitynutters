@@ -4,10 +4,8 @@ version = "0.1.0"
 description = "Fruity Nutters food cooperative ordering site"
 requires-python = ">=3.8,<3.9"
 dependencies = [
-    # Django 4.0. Drops Postgres 9.6 (we upgraded to 15 already), removes
-    # request.is_ajax() and django.conf.urls.url() — we alias re_path as
-    # url to keep the existing patterns intact.
-    "django>=4.0,<4.1",
+    # Django 4.1. Async ORM and class-based view changes don't affect us.
+    "django>=4.1,<4.2",
     "django-environ",
     # debug-toolbar 2.x imports django.utils.six which was removed in Django 3.0.
     "django-debug-toolbar>=3.0,<4.0",
