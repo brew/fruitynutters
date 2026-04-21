@@ -1,0 +1,33 @@
+[project]
+name = "fruitynutters"
+version = "0.1.0"
+description = "Fruity Nutters food cooperative ordering site"
+requires-python = ">=3.8,<3.9"
+dependencies = [
+    # Django 1.11 LTS is the first upgrade target on Python 3.
+    # It's the last version with any Python 2/3 cross-compat, and
+    # the accepted bridge from 1.9.
+    "django>=1.11,<1.12",
+    "django-environ",
+    "django-debug-toolbar<2",  # 2.x requires Django 2.0+
+    # psycopg2-binary 2.9.9 is the last release with Py3.8 arm64 wheels.
+    "psycopg2-binary==2.9.9",
+    "gunicorn",
+    "fpdf2",  # replaces pyrtf-ng for the emailed order form
+]
+
+[dependency-groups]
+dev = [
+    "pytest",
+    "pytest-django",
+]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "fruitynutters.settings"
+python_files = ["tests.py", "test_*.py", "*_tests.py"]
+pythonpath = ["webapps"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py38"
+extend-exclude = ["webapps/fruitynutters/**/migrations/*.py"]
