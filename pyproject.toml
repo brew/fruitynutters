@@ -4,9 +4,9 @@ version = "0.1.0"
 description = "Fruity Nutters food cooperative ordering site"
 requires-python = ">=3.12,<3.13"
 dependencies = [
-    # Django 5.1. Admin changes and internal refactors; no user-facing
-    # breaks relevant to this app.
-    "django>=5.1,<5.2",
+    # Django 5.2 LTS. Python 3.10-3.13. Composite PKs, content negotiation,
+    # various admin tweaks — nothing that touches this app's surface.
+    "django>=5.2,<6.0",
     "django-environ",
     # debug-toolbar 2.x imports django.utils.six which was removed in Django 3.0.
     "django-debug-toolbar>=4.0,<5.0",
