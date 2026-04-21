@@ -12,3 +12,4 @@ __pycache__/
 .venv/
 .python-version
 .env*
+.secrets/

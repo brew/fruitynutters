@@ -178,3 +178,159 @@ class ResetItemsTestCase(TestCase):
         self.item.refresh_from_db()
         self.assertFalse(self.item.new_changed)
         self.assertEqual(self.item.price_change, "no_change")
+
+
+class CustomAdminTestCase(TestCase):
+    """Locks in the custom admin behaviour the cooperative relies on."""
+
+    def setUp(self):
+        self.admin = get_user_model().objects.create_superuser(
+            "super", "super@example.com", "pw"
+        )
+        self.client.force_login(self.admin)
+        self.aisle = Aisle.objects.create(
+            active=True, name="Nuts", sort_name="04"
+        )
+        self.item = Item.objects.create(
+            name="Walnuts",
+            sort_name="walnuts",
+            order_name="Walnuts",
+            active=True,
+            organic=True,
+            new_changed=False,
+            unit_number=1,
+            aisle=self.aisle,
+            price=Decimal("11.50"),
+            price_change="no_change",
+        )
+
+    # --- Reset items action ---
+
+    def test_reset_items_button_rendered_on_item_changelist(self):
+        """The `{% block object-tools-items %}` override injects a
+        'Reset items' link via inline JS in the item changelist template."""
+        response = self.client.get("/admin/catalogue/item/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'id="reset_items_button"')
+        self.assertContains(response, '/catalogue/reset/')
+
+    def test_reset_items_collapsible_filter_script_rendered(self):
+        """The custom change_list.html also loads the jQuery click-to-toggle
+        filter script."""
+        response = self.client.get("/admin/catalogue/item/")
+        self.assertContains(response, "fn_admin_reset_items.js")
+        self.assertContains(response, "#changelist-filter")
+
+    # --- Inline-editable changelist cells ---
+
+    def test_item_changelist_has_inline_editable_inputs(self):
+        """ItemAdmin.list_editable exposes active/name/order_name/price as
+        form fields rendered inline in the changelist table."""
+        response = self.client.get("/admin/catalogue/item/")
+        self.assertContains(
+            response,
+            'name="form-0-active"',
+            msg_prefix="active should be inline-editable",
+        )
+        self.assertContains(response, 'name="form-0-name"')
+        self.assertContains(response, 'name="form-0-order_name"')
+        self.assertContains(response, 'name="form-0-price"')
+
+    def test_item_changelist_inline_edit_saves(self):
+        """Submitting the inline-edit form with changed values persists them."""
+        response = self.client.post(
+            "/admin/catalogue/item/",
+            data={
+                "form-TOTAL_FORMS": "1",
+                "form-INITIAL_FORMS": "1",
+                "form-MIN_NUM_FORMS": "0",
+                "form-MAX_NUM_FORMS": "1000",
+                "form-0-id": str(self.item.id),
+                "form-0-active": "on",
+                "form-0-name": "Walnut halves",
+                "form-0-order_name": "Walnut Halves",
+                "form-0-price": "12.00",
+                "_save": "Save",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        self.item.refresh_from_db()
+        self.assertEqual(self.item.name, "Walnut halves")
+        self.assertEqual(self.item.order_name, "Walnut Halves")
+        self.assertEqual(self.item.price, Decimal("12.00"))
+
+    # --- save_as ("Save as new") on ItemAdmin ---
+
+    def test_item_change_form_has_save_as_new_button(self):
+        response = self.client.get(
+            "/admin/catalogue/item/{0}/change/".format(self.item.id)
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'name="_saveasnew"')
+
+    def test_item_save_as_new_creates_duplicate(self):
+        """Submitting _saveasnew on the change form should create a new Item
+        with the edited values rather than overwriting the original."""
+        original_id = self.item.id
+        response = self.client.post(
+            "/admin/catalogue/item/{0}/change/".format(self.item.id),
+            data={
+                "name": "Walnut pieces",
+                "sort_name": "walnut-pieces",
+                "order_name": "Walnut Pieces",
+                "aisle": str(self.aisle.id),
+                "active": "on",
+                "organic": "on",
+                "new_changed": "on",
+                "unit_number": "1",
+                "price": "4.95",
+                "price_change": "no_change",
+                "picking_order": "9",
+                "_saveasnew": "Save as new",
+            },
+        )
+        self.assertIn(response.status_code, (200, 302))
+        self.assertTrue(Item.objects.filter(id=original_id).exists())
+        self.assertTrue(
+            Item.objects.filter(name="Walnut pieces").exclude(id=original_id).exists()
+        )
+
+    # --- WYMEditor rich-text widget on PageAdmin ---
+
+    def test_page_admin_add_form_wires_up_wymeditor(self):
+        response = self.client.get("/admin/catalogue/page/add/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'class="wymeditor"')
+        self.assertContains(response, "jQuery('#id_body').wymeditor")
+        self.assertContains(response, "jquery.wymeditor.js")
+
+    def test_page_admin_change_form_keeps_wymeditor(self):
+        page = Page.objects.create(name="home", title="Home", body="<p>hi</p>")
+        response = self.client.get(
+            "/admin/catalogue/page/{0}/change/".format(page.id)
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'class="wymeditor"')
+
+    # --- Prepopulated slug fields ---
+
+    def test_aisle_add_form_prepopulates_sort_name_from_name(self):
+        response = self.client.get("/admin/catalogue/aisle/add/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "prepopulate")
+        self.assertContains(response, "#id_sort_name")
+        self.assertContains(response, "#id_name")
+
+    def test_item_add_form_prepopulates_order_name_from_name(self):
+        response = self.client.get("/admin/catalogue/item/add/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "prepopulate")
+        self.assertContains(response, "#id_order_name")
+        self.assertContains(response, "#id_name")
+
+    # --- Branded admin chrome ---
+
+    def test_admin_branding_override(self):
+        response = self.client.get("/admin/")
+        self.assertContains(response, "Fruity Nutters administration")
+        self.assertContains(response, "Fruity Nutters Admin")
