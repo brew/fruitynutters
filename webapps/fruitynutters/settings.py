@@ -37,6 +37,10 @@ TIME_ZONE = "Europe/London"
 LANGUAGE_CODE = "en-gb"
 SITE_ID = 1
 USE_I18N = True
+# Our DB stores naive datetimes; stay with naive behaviour past Django
+# 5.0's flip to USE_TZ=True. Migrating to timezone-aware datetimes is a
+# separate decision we haven't made.
+USE_TZ = False
 
 # Pin the pre-3.2 default so BigAutoField doesn't propose pointless
 # migrations against our existing AutoField-keyed tables.

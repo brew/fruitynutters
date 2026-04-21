@@ -4,12 +4,10 @@ version = "0.1.0"
 description = "Fruity Nutters food cooperative ordering site"
 requires-python = ">=3.12,<3.13"
 dependencies = [
-    # Django 4.2 LTS. Postgres 12+ required (we're on 15). Supports both
-    # psycopg2 and psycopg3; sticking with psycopg2-binary for minimum
-    # disruption.
-    "django>=4.2,<5.0",
-    # debug-toolbar 4.x drops Django 3.2 support, 3.x still works on 4.2.
-    # (Pin stays <5.0 to keep us unblocked up to Django 5.2.)
+    # Django 5.0. Python 3.10+ (we're on 3.12). USE_TZ default flips
+    # to True — we pin it to False in settings to keep naive-datetime
+    # behaviour. USE_L10N removed (we never set it). pytz fully gone.
+    "django>=5.0,<5.1",
     "django-environ",
     # debug-toolbar 2.x imports django.utils.six which was removed in Django 3.0.
     "django-debug-toolbar>=4.0,<5.0",
