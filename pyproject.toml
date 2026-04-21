@@ -4,10 +4,10 @@ version = "0.1.0"
 description = "Fruity Nutters food cooperative ordering site"
 requires-python = ">=3.8,<3.9"
 dependencies = [
-    # Django 3.1. Deprecates request.is_ajax() and django.conf.urls.url().
-    # We already replaced is_ajax() with an inline header check in rung 1
-    # so it keeps working here; url() still resolves.
-    "django>=3.1,<3.2",
+    # Django 3.2 LTS. New DEFAULT_AUTO_FIELD would otherwise flip to
+    # BigAutoField and propose pointless migrations on our existing tables;
+    # we pin it to AutoField in settings instead.
+    "django>=3.2,<4.0",
     "django-environ",
     # debug-toolbar 2.x imports django.utils.six which was removed in Django 3.0.
     "django-debug-toolbar>=3.0,<4.0",

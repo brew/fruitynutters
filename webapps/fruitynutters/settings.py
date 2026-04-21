@@ -38,6 +38,10 @@ LANGUAGE_CODE = "en-gb"
 SITE_ID = 1
 USE_I18N = True
 
+# Pin the pre-3.2 default so BigAutoField doesn't propose pointless
+# migrations against our existing AutoField-keyed tables.
+DEFAULT_AUTO_FIELD = "django.db.models.AutoField"
+
 MEDIA_URL = "/media/"
 STATIC_URL = "/static/"
 
