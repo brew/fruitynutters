@@ -52,16 +52,14 @@ SESSION_COOKIE_AGE = 31536000
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": [
+                "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "fruitynutters.notifications.notifications",
                 "django.template.context_processors.media",
-            ],
-            "loaders": [
-                "django.template.loaders.filesystem.Loader",
-                "django.template.loaders.app_directories.Loader",
             ],
         },
         "DIRS": (os.path.join(os.path.dirname(__file__), "templates"),),

@@ -4,15 +4,14 @@ version = "0.1.0"
 description = "Fruity Nutters food cooperative ordering site"
 requires-python = ">=3.8,<3.9"
 dependencies = [
-    # Django 2.2 LTS. Python 3.5+, Postgres 9.4+ (we're on 9.6),
-    # SQLite 3.8.3+. Admin gains a View permission; admin action
-    # inheritance tightens to standard Python MRO (we don't rely on
-    # either). slugify no longer marks its output HTML-safe — we only
-    # pass it into a filename template, so no impact.
-    "django>=2.2,<3.0",
+    # Django 3.0. Python 3.6+, Postgres 9.5+. Removes
+    # render_to_response, postgresql_psycopg2 backend, admin_static
+    # template library, python_2_unicode_compatible. Security defaults
+    # tighten (X-Frame-Options DENY, X-Content-Type-Options nosniff).
+    "django>=3.0,<3.1",
     "django-environ",
-    # debug-toolbar 3.0 is the first release that keeps up with 2.2 cleanly.
-    "django-debug-toolbar<3.0",
+    # debug-toolbar 2.x imports django.utils.six which was removed in Django 3.0.
+    "django-debug-toolbar>=3.0,<4.0",
     # psycopg2-binary 2.9.9 is the last release with Py3.8 arm64 wheels.
     "psycopg2-binary==2.9.9",
     "gunicorn",

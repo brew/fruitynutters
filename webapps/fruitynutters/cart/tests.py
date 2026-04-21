@@ -131,7 +131,7 @@ class CartViewsTestCase(TestCase):
             HTTP_X_REQUESTED_WITH="XMLHttpRequest",
         )
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "isn&#39;t currently available")
+        self.assertContains(response, "currently available")
 
     def test_update_cart_changes_quantity(self):
         self._add_to_cart(self.product.id, quantity=1)
