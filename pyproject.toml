@@ -2,7 +2,7 @@
 name = "fruitynutters"
 version = "0.1.0"
 description = "Fruity Nutters food cooperative ordering site"
-requires-python = ">=3.8,<3.9"
+requires-python = ">=3.12,<3.13"
 dependencies = [
     # Django 4.2 LTS. Postgres 12+ required (we're on 15). Supports both
     # psycopg2 and psycopg3; sticking with psycopg2-binary for minimum
@@ -13,8 +13,7 @@ dependencies = [
     "django-environ",
     # debug-toolbar 2.x imports django.utils.six which was removed in Django 3.0.
     "django-debug-toolbar>=4.0,<5.0",
-    # psycopg2-binary 2.9.9 is the last release with Py3.8 arm64 wheels.
-    "psycopg2-binary==2.9.9",
+    "psycopg2-binary>=2.9.9",
     "gunicorn",
     "fpdf2",  # replaces pyrtf-ng for the emailed order form
 ]
@@ -32,5 +31,5 @@ pythonpath = ["webapps"]
 
 [tool.ruff]
 line-length = 100
-target-version = "py38"
+target-version = "py312"
 extend-exclude = ["webapps/fruitynutters/**/migrations/*.py"]
