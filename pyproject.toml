@@ -4,10 +4,9 @@ version = "0.1.0"
 description = "Fruity Nutters food cooperative ordering site"
 requires-python = ">=3.12,<3.13"
 dependencies = [
-    # Django 5.0. Python 3.10+ (we're on 3.12). USE_TZ default flips
-    # to True — we pin it to False in settings to keep naive-datetime
-    # behaviour. USE_L10N removed (we never set it). pytz fully gone.
-    "django>=5.0,<5.1",
+    # Django 5.1. Admin changes and internal refactors; no user-facing
+    # breaks relevant to this app.
+    "django>=5.1,<5.2",
     "django-environ",
     # debug-toolbar 2.x imports django.utils.six which was removed in Django 3.0.
     "django-debug-toolbar>=4.0,<5.0",
