@@ -4,14 +4,15 @@ version = "0.1.0"
 description = "Fruity Nutters food cooperative ordering site"
 requires-python = ">=3.8,<3.9"
 dependencies = [
-    # Django 2.0 drops Python 2 entirely. MIDDLEWARE_CLASSES,
-    # the include()-3-tuple form, assignment_tag template decorator,
-    # and implicit on_delete=CASCADE are all gone. Most of that was
-    # already migrated at rung 1.
-    "django>=2.0,<2.1",
+    # Django 2.2 LTS. Python 3.5+, Postgres 9.4+ (we're on 9.6),
+    # SQLite 3.8.3+. Admin gains a View permission; admin action
+    # inheritance tightens to standard Python MRO (we don't rely on
+    # either). slugify no longer marks its output HTML-safe — we only
+    # pass it into a filename template, so no impact.
+    "django>=2.2,<3.0",
     "django-environ",
-    # debug-toolbar 2.2 drops Django 2.0 (needs 2.2+); 1.11 and 2.0/2.1 are fine.
-    "django-debug-toolbar<2.2",
+    # debug-toolbar 3.0 is the first release that keeps up with 2.2 cleanly.
+    "django-debug-toolbar<3.0",
     # psycopg2-binary 2.9.9 is the last release with Py3.8 arm64 wheels.
     "psycopg2-binary==2.9.9",
     "gunicorn",
