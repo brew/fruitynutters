@@ -4,12 +4,14 @@ version = "0.1.0"
 description = "Fruity Nutters food cooperative ordering site"
 requires-python = ">=3.8,<3.9"
 dependencies = [
-    # Django 1.11 LTS is the first upgrade target on Python 3.
-    # It's the last version with any Python 2/3 cross-compat, and
-    # the accepted bridge from 1.9.
-    "django>=1.11,<1.12",
+    # Django 2.0 drops Python 2 entirely. MIDDLEWARE_CLASSES,
+    # the include()-3-tuple form, assignment_tag template decorator,
+    # and implicit on_delete=CASCADE are all gone. Most of that was
+    # already migrated at rung 1.
+    "django>=2.0,<2.1",
     "django-environ",
-    "django-debug-toolbar<2",  # 2.x requires Django 2.0+
+    # debug-toolbar 2.2 drops Django 2.0 (needs 2.2+); 1.11 and 2.0/2.1 are fine.
+    "django-debug-toolbar<2.2",
     # psycopg2-binary 2.9.9 is the last release with Py3.8 arm64 wheels.
     "psycopg2-binary==2.9.9",
     "gunicorn",
