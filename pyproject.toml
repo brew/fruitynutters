@@ -4,10 +4,10 @@ version = "0.1.0"
 description = "Fruity Nutters food cooperative ordering site"
 requires-python = ">=3.8,<3.9"
 dependencies = [
-    # Django 3.2 LTS. New DEFAULT_AUTO_FIELD would otherwise flip to
-    # BigAutoField and propose pointless migrations on our existing tables;
-    # we pin it to AutoField in settings instead.
-    "django>=3.2,<4.0",
+    # Django 4.0. Drops Postgres 9.6 (we upgraded to 15 already), removes
+    # request.is_ajax() and django.conf.urls.url() — we alias re_path as
+    # url to keep the existing patterns intact.
+    "django>=4.0,<4.1",
     "django-environ",
     # debug-toolbar 2.x imports django.utils.six which was removed in Django 3.0.
     "django-debug-toolbar>=3.0,<4.0",
