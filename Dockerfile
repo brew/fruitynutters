@@ -1,27 +1,25 @@
-FROM python:2.7-alpine
+FROM python:3.12-slim
 
-ENV PYTHONUNBUFFERED 1
+ENV PYTHONUNBUFFERED=1 \
+    UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
+    UV_PROJECT_ENVIRONMENT=/app/.venv \
+    PATH=/app/.venv/bin:$PATH
+
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /usr/local/bin/
 
 WORKDIR /app
 
-RUN apk add --update --no-cache \
-    postgresql-dev \
-    bash
-
-COPY requirements.txt .
-
-RUN apk add --update --no-cache --virtual=build-dependencies \
-    build-base \
-    git \
-    && pip install -r requirements.txt \
-    && apk del build-dependencies \
-    && rm -rf /var/cache/apk/*
+# Install deps first, in their own layer, from the lockfile. psycopg2-binary
+# ships wheels so no libpq-dev / build toolchain is needed.
+COPY pyproject.toml uv.lock ./
+RUN uv sync --frozen --no-dev --no-install-project
 
 COPY webapps /app
 COPY www /www
 
-RUN mkdir logs
-COPY docker-entrypoint.sh /app
+RUN mkdir -p /app/logs
+COPY docker-entrypoint.sh /app/
 
 EXPOSE 8000
 

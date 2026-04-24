@@ -25,7 +25,6 @@ EMAIL_URL=smtp://myemailuser:myemailpassword@smtp.example.com:587
 DJANGO_ADMINS=Fred Smith:fredsmith@example.com
 ORDER_FORM_SEND_EMAIL='mailbot@example.com'
 ORDER_FORM_REPLY_TO_EMAIL='friendly_volunteer@example.com'
-GANALYTICS_TRACKING_CODE='U-XXXXX-ETC'
 
 # db
 POSTGRES_PASSWORD=secret
