@@ -2,13 +2,11 @@ from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.core import mail
-from django.test import Client, TestCase, override_settings
+from django.test import TestCase, override_settings
 
 from fruitynutters.cart.models import (
     Cart,
     CartItem,
-    CartVirtualShopItem,
-    CartWriteinItem,
 )
 from fruitynutters.cart.order_form import createOrderForm
 from fruitynutters.catalogue.models import Aisle, Bundle, Item, Page
@@ -37,17 +35,13 @@ class CartModelTestCase(TestCase):
 
     def test_num_items_and_len(self):
         self.assertEqual(self.cart.num_items, 0)
-        CartItem.objects.create(
-            quantity=2, cart=self.cart, product_id=self.product.id
-        )
+        CartItem.objects.create(quantity=2, cart=self.cart, product_id=self.product.id)
         self.assertEqual(self.cart.num_items, 2)
         self.assertEqual(len(self.cart), 1)
 
     def test_total(self):
         self.assertEqual(self.cart.total, 0)
-        CartItem.objects.create(
-            quantity=2, cart=self.cart, product_id=self.product.id
-        )
+        CartItem.objects.create(quantity=2, cart=self.cart, product_id=self.product.id)
         self.assertEqual(self.cart.total, Decimal("5"))
 
     def test_str(self):
@@ -83,16 +77,12 @@ class CartItemModelTestCase(TestCase):
 
     def test_line_total_no_price(self):
         product = _make_item(self.aisle, price=None)
-        cart_item = CartItem.objects.create(
-            quantity=1, cart=self.cart, product_id=product.id
-        )
+        cart_item = CartItem.objects.create(quantity=1, cart=self.cart, product_id=product.id)
         self.assertEqual(cart_item.line_total, "Not for sale")
 
     def test_line_total(self):
         product = _make_item(self.aisle)
-        cart_item = CartItem.objects.create(
-            quantity=2, cart=self.cart, product_id=product.id
-        )
+        cart_item = CartItem.objects.create(quantity=2, cart=self.cart, product_id=product.id)
         self.assertEqual(cart_item.line_total, Decimal("5"))
 
 
@@ -103,9 +93,7 @@ class CartViewsTestCase(TestCase):
         Page.objects.create(name="index", title="Home", body="body")
 
     def _add_to_cart(self, item_id, quantity=1):
-        return self.client.post(
-            "/cart/{0}/add/".format(item_id), data={"quantity": quantity}
-        )
+        return self.client.post(f"/cart/{item_id}/add/", data={"quantity": quantity})
 
     def test_add_to_cart_redirects(self):
         response = self._add_to_cart(self.product.id)
@@ -115,7 +103,7 @@ class CartViewsTestCase(TestCase):
 
     def test_add_to_cart_ajax_returns_cart_html(self):
         response = self.client.post(
-            "/cart/{0}/add/".format(self.product.id),
+            f"/cart/{self.product.id}/add/",
             data={"quantity": 2},
             HTTP_X_REQUESTED_WITH="XMLHttpRequest",
         )
@@ -126,7 +114,7 @@ class CartViewsTestCase(TestCase):
         self.product.active = False
         self.product.save()
         response = self.client.post(
-            "/cart/{0}/add/".format(self.product.id),
+            f"/cart/{self.product.id}/add/",
             data={"quantity": 1},
             HTTP_X_REQUESTED_WITH="XMLHttpRequest",
         )
@@ -157,7 +145,7 @@ class CartViewsTestCase(TestCase):
     def test_remove_from_cart(self):
         self._add_to_cart(self.product.id, quantity=1)
         response = self.client.post(
-            "/cart/{0}/remove/".format(self.product.id),
+            f"/cart/{self.product.id}/remove/",
             HTTP_X_REQUESTED_WITH="XMLHttpRequest",
         )
         self.assertEqual(response.status_code, 200)
@@ -166,9 +154,7 @@ class CartViewsTestCase(TestCase):
 
     def test_empty_cart(self):
         self._add_to_cart(self.product.id, quantity=2)
-        response = self.client.post(
-            "/cart/empty/", HTTP_X_REQUESTED_WITH="XMLHttpRequest"
-        )
+        response = self.client.post("/cart/empty/", HTTP_X_REQUESTED_WITH="XMLHttpRequest")
         self.assertEqual(response.status_code, 200)
         cart_id = self.client.session.get("cart_id")
         self.assertEqual(Cart.objects.get(id=cart_id).num_items, 0)
@@ -183,9 +169,7 @@ class CartViewsTestCase(TestCase):
         )
         self.assertEqual(response.status_code, 200)
         cart_id = self.client.session.get("cart_id")
-        self.assertEqual(
-            Cart.objects.get(id=cart_id).cartwriteinitem_set.count(), 1
-        )
+        self.assertEqual(Cart.objects.get(id=cart_id).cartwriteinitem_set.count(), 1)
 
     def test_add_writein_missing_fields_shows_errors(self):
         response = self.client.post("/cart/addwritein/", data={})
@@ -203,9 +187,7 @@ class CartViewsTestCase(TestCase):
         )
         self.assertEqual(response.status_code, 200)
         cart_id = self.client.session.get("cart_id")
-        self.assertEqual(
-            Cart.objects.get(id=cart_id).cartvirtualshopitem_set.count(), 1
-        )
+        self.assertEqual(Cart.objects.get(id=cart_id).cartvirtualshopitem_set.count(), 1)
 
     def test_get_on_post_endpoint_returns_forbidden(self):
         response = self.client.get("/cart/empty/")
@@ -238,9 +220,7 @@ class CartSubmitTestCase(TestCase):
     def setUp(self):
         self.aisle = Aisle.objects.create(active=True)
         self.product = _make_item(self.aisle)
-        self.client.post(
-            "/cart/{0}/add/".format(self.product.id), data={"quantity": 1}
-        )
+        self.client.post(f"/cart/{self.product.id}/add/", data={"quantity": 1})
 
     def test_submit_requires_name_phone_email(self):
         response = self.client.post("/cart/submit/", data={})
@@ -293,9 +273,7 @@ class OrderFormPDFTestCase(TestCase):
         self.cart.add_item(chosen_item=self.product, number_added=2)
 
     def test_pdf_is_valid(self):
-        buf = createOrderForm(
-            self.cart, {"member_name": "Alice", "member_phone": "01234"}
-        )
+        buf = createOrderForm(self.cart, {"member_name": "Alice", "member_phone": "01234"})
         data = buf.getvalue()
         buf.close()
         self.assertTrue(data.startswith(b"%PDF"))
@@ -304,9 +282,7 @@ class OrderFormPDFTestCase(TestCase):
     def test_pdf_includes_writein_and_virtualshop(self):
         self.cart.add_writein_item("Homemade Granola", "WI-1")
         self.cart.add_virtualshop_item("Coffee", quantity=3)
-        buf = createOrderForm(
-            self.cart, {"member_name": "Alice", "member_phone": "01234"}
-        )
+        buf = createOrderForm(self.cart, {"member_name": "Alice", "member_phone": "01234"})
         data = buf.getvalue()
         buf.close()
         self.assertTrue(data.startswith(b"%PDF"))
@@ -323,9 +299,7 @@ class OrderFormPDFTestCase(TestCase):
             number_added=1,
             bundle_items=[(sub_item, 2)],
         )
-        buf = createOrderForm(
-            self.cart, {"member_name": "Alice", "member_phone": "01234"}
-        )
+        buf = createOrderForm(self.cart, {"member_name": "Alice", "member_phone": "01234"})
         data = buf.getvalue()
         buf.close()
         self.assertTrue(data.startswith(b"%PDF"))
@@ -333,9 +307,7 @@ class OrderFormPDFTestCase(TestCase):
 
 class AdminSmokeTestCase(TestCase):
     def setUp(self):
-        self.user = get_user_model().objects.create_superuser(
-            "admin", "admin@example.com", "pw"
-        )
+        self.user = get_user_model().objects.create_superuser("admin", "admin@example.com", "pw")
         self.client.force_login(self.user)
         self.aisle = Aisle.objects.create(active=True, name="Grains", sort_name="a")
         self.product = _make_item(self.aisle, name="Oats")
@@ -384,7 +356,7 @@ class NotificationMiddlewareTestCase(TestCase):
         product.save()
         Page.objects.create(name="index", title="Home", body="home")
         response = self.client.post(
-            "/cart/{0}/add/".format(product.id),
+            f"/cart/{product.id}/add/",
             data={"quantity": 1},
             follow=True,
         )

@@ -18,15 +18,9 @@ class Cart(models.Model):
     date_updated = models.DateField(auto_now=True)
 
     cart_comment = models.TextField(null=True, blank=True, default="")
-    cart_username = models.CharField(
-        max_length=60, null=True, blank=True, default=""
-    )
-    cart_useremail = models.CharField(
-        max_length=60, null=True, blank=True, default=""
-    )
-    cart_userphone = models.CharField(
-        max_length=60, null=True, blank=True, default=""
-    )
+    cart_username = models.CharField(max_length=60, null=True, blank=True, default="")
+    cart_useremail = models.CharField(max_length=60, null=True, blank=True, default="")
+    cart_userphone = models.CharField(max_length=60, null=True, blank=True, default="")
 
     CART_BUNDLE_ADDED_NOTICE = (
         "Note the quantity of Pick n Mix items can't be updated in the "
@@ -38,9 +32,7 @@ class Cart(models.Model):
     )
     CART_BUNDLE_UPDATE_ERROR = "A problem. lol?"
     CART_ITEM_UNAVAILABLE_ERROR = "Sorry, this item isn't currently available."
-    CART_INVALID_UPDATE_NUMBER_ERROR = (
-        "Please ensure you only update with whole numbers."
-    )
+    CART_INVALID_UPDATE_NUMBER_ERROR = "Please ensure you only update with whole numbers."
 
     def _get_count(self):
         """Quantity of items in the cart."""
@@ -68,7 +60,7 @@ class Cart(models.Model):
         return self.cartitem_set.count()
 
     def __str__(self):
-        return "Shopping Cart ({0})".format(self.date_created)
+        return f"Shopping Cart ({self.date_created})"
 
     def add_item(self, chosen_item, number_added, bundle_items=None):
         """Add items to the cart.
@@ -135,17 +127,13 @@ class Cart(models.Model):
         self.save()
 
     def add_virtualshop_item(self, name, quantity=1):
-        virtualshop_item = CartVirtualShopItem(
-            cart=self, name=name, quantity=quantity
-        )
+        virtualshop_item = CartVirtualShopItem(cart=self, name=name, quantity=quantity)
         self.cartvirtualshopitem_set.add(virtualshop_item, bulk=False)
         virtualshop_item.save()
         return virtualshop_item
 
     def remove_virtualshop_item(self, virtualshop_item_id):
-        virtualshop_item = self.cartvirtualshopitem_set.get(
-            id__exact=virtualshop_item_id
-        )
+        virtualshop_item = self.cartvirtualshopitem_set.get(id__exact=virtualshop_item_id)
         virtualshop_item.delete()
         self.save()
 
@@ -174,9 +162,7 @@ class CartItem(models.Model):
     """An individual item in the cart."""
 
     cart = models.ForeignKey(Cart, verbose_name="Cart", on_delete=models.CASCADE)
-    product = models.ForeignKey(
-        Item, verbose_name="Catalogue Item", on_delete=models.CASCADE
-    )
+    product = models.ForeignKey(Item, verbose_name="Catalogue Item", on_delete=models.CASCADE)
     quantity = models.IntegerField("Quantity")
     cart_bundle = models.ForeignKey(
         "Cart",
@@ -212,9 +198,7 @@ class CartItem(models.Model):
         super().delete(*args, **kwargs)
 
     def __str__(self):
-        return "{0} x {1}, {2}".format(
-            self.quantity, self.product.name, self.line_total
-        )
+        return f"{self.quantity} x {self.product.name}, {self.line_total}"
 
     class Meta:
         verbose_name = "Cart Item"

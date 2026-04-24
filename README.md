@@ -79,3 +79,9 @@ Start services:
 ```sh
 docker-compose -f docker-compose.yml up db app nginx
 ```
+
+#### Linting and formatting
+
+Ruff is wired up via the `dev` dependency group. Run `uv run ruff check webapps/`
+to lint and `uv run ruff format webapps/` to format. Rule selection and
+Django-aware ignores live in `pyproject.toml` under `[tool.ruff]`.

@@ -2,9 +2,7 @@ from django.db import models
 
 
 class Aisle(models.Model):
-    name = models.CharField(
-        max_length=60, unique=True, help_text="Display name for the aisle."
-    )
+    name = models.CharField(max_length=60, unique=True, help_text="Display name for the aisle.")
     sort_name = models.CharField(
         max_length=60,
         verbose_name="Order",
@@ -62,9 +60,7 @@ class Item(models.Model):
     order_name = models.CharField(max_length=60, help_text="Used in the order form.")
 
     aisle = models.ForeignKey("Aisle", on_delete=models.CASCADE)
-    brand = models.ForeignKey(
-        "Brand", null=True, blank=True, on_delete=models.CASCADE
-    )
+    brand = models.ForeignKey("Brand", null=True, blank=True, on_delete=models.CASCADE)
     description = models.TextField(null=True, blank=True)
     active = models.BooleanField()
     organic = models.BooleanField()
@@ -72,18 +68,14 @@ class Item(models.Model):
     date_updated = models.DateField(auto_now=True)
     new_changed = models.BooleanField(verbose_name="New/Changed")
 
-    bundle = models.ForeignKey(
-        "Bundle", null=True, blank=True, on_delete=models.CASCADE
-    )
+    bundle = models.ForeignKey("Bundle", null=True, blank=True, on_delete=models.CASCADE)
 
     unit_number = models.PositiveIntegerField(
         help_text="How many units make up this item?", verbose_name="Unit"
     )
     measure_per_unit = models.FloatField(null=True, blank=True)
     measure_type = models.CharField(max_length=10, null=True, blank=True)
-    price = models.DecimalField(
-        max_digits=4, decimal_places=2, null=True, blank=True
-    )
+    price = models.DecimalField(max_digits=4, decimal_places=2, null=True, blank=True)
 
     price_change_choices = (
         ("increase", "Increase"),
@@ -102,7 +94,7 @@ class Item(models.Model):
 
     def _size(self):
         if self.measure_per_unit:
-            return "{0:g}{1}".format(self.measure_per_unit, self.measure_type or "")
+            return f"{self.measure_per_unit:g}{self.measure_type or ''}"
         return None
 
     size = property(_size)

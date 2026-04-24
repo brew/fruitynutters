@@ -21,6 +21,7 @@ dependencies = [
 dev = [
     "pytest",
     "pytest-django",
+    "ruff",
 ]
 
 [tool.pytest.ini_options]
@@ -31,4 +32,40 @@ pythonpath = ["webapps"]
 [tool.ruff]
 line-length = 100
 target-version = "py312"
+# Django-generated migration files are mostly auto-maintained; lint churn
+# there swamps any real signal.
 extend-exclude = ["webapps/fruitynutters/**/migrations/*.py"]
+
+[tool.ruff.lint]
+select = [
+    "E",     # pycodestyle errors
+    "W",     # pycodestyle warnings
+    "F",     # pyflakes
+    "I",     # isort
+    "B",     # flake8-bugbear
+    "UP",    # pyupgrade (nudges towards modern syntax — useful post-Py3 climb)
+    "DJ",    # flake8-django
+    "SIM",   # flake8-simplify
+    "RUF",   # ruff-specific rules
+]
+ignore = [
+    # DJ001: CharField/TextField with null=True is a Django anti-pattern,
+    # but every fix needs a data migration to backfill NULLs as "". Leaving
+    # the existing schema alone; revisit as its own piece of work.
+    "DJ001",
+    # DJ012: cosmetic method/field ordering inside Django models. Not worth
+    # reshuffling working code over.
+    "DJ012",
+    # RUF012: flags ModelAdmin.list_display = (...), search_fields = [...],
+    # and similar — Django's admin API is built on class-level mutable
+    # containers. Requiring ClassVar annotations everywhere is churn.
+    "RUF012",
+    # RUF002: complains about visually-ambiguous unicode chars in docstrings
+    # (e.g. "×" vs "x"). Typographically correct characters in prose are
+    # fine; the anti-grep argument doesn't apply to a docstring.
+    "RUF002",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Test files are allowed to be a little scruffier.
+"**/tests.py" = ["E501"]

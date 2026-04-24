@@ -20,12 +20,11 @@ class WYMEditor(forms.Textarea):
     def render(self, name, value, attrs=None, renderer=None):
         rendered = super().render(name, value, attrs, renderer)
         return rendered + mark_safe(
-            """<script type="text/javascript">
-            jQuery('#id_%s').wymeditor({
+            f"""<script type="text/javascript">
+            jQuery('#id_{name}').wymeditor({{
                 updateSelector: '.submit-row input[type=submit]',
                 updateEvent: 'click',
-                lang: '%s',
-            });
+                lang: '{self.language}',
+            }});
             </script>"""
-            % (name, self.language)
         )

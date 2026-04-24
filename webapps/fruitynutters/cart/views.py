@@ -31,9 +31,7 @@ def add_to_cart(request, item_id, quantity=1):
     cart = get_session_cart(request.session)
 
     if not item_to_add.active or not item_to_add.aisle.active:
-        request.notifications.create(
-            Cart.CART_ITEM_UNAVAILABLE_ERROR, "cart_error"
-        )
+        request.notifications.create(Cart.CART_ITEM_UNAVAILABLE_ERROR, "cart_error")
     else:
         quantity = int(request.POST.get("quantity", quantity))
 
@@ -44,13 +42,9 @@ def add_to_cart(request, item_id, quantity=1):
                 for k, v in request.POST.items()
                 if k.startswith("bi:") and v != "" and int(v) > 0
             ]
-            request.notifications.create(
-                Cart.CART_BUNDLE_ADDED_NOTICE, "cart_information"
-            )
+            request.notifications.create(Cart.CART_BUNDLE_ADDED_NOTICE, "cart_information")
 
-        cart.add_item(
-            chosen_item=item_to_add, number_added=quantity, bundle_items=bundle
-        )
+        cart.add_item(chosen_item=item_to_add, number_added=quantity, bundle_items=bundle)
         cart.remove_multiple_cart_item(chosen_item_id=item_to_add.id)
 
     if _is_ajax(request):
@@ -132,23 +126,17 @@ def update_cart(request):
 
     try:
         items_to_update = [
-            (Item.objects.get(id__exact=k), int(v))
-            for k, v in request.POST.items()
-            if k.isdigit()
+            (Item.objects.get(id__exact=k), int(v)) for k, v in request.POST.items() if k.isdigit()
         ]
     except ValueError:
-        request.notifications.create(
-            Cart.CART_INVALID_UPDATE_NUMBER_ERROR, "cart_error"
-        )
+        request.notifications.create(Cart.CART_INVALID_UPDATE_NUMBER_ERROR, "cart_error")
         return render(request, "cart.html", {"cart": cart})
 
     for item_to_update, new_quantity in items_to_update:
         if not item_to_update.has_bundle:
             cart.update_item(item_to_update, new_quantity)
         else:
-            request.notifications.create(
-                Cart.CART_BUNDLE_UPDATE_WARNING, "cart_warning"
-            )
+            request.notifications.create(Cart.CART_BUNDLE_UPDATE_WARNING, "cart_warning")
 
     return render(request, "cart.html", {"cart": cart})
 
@@ -219,9 +207,7 @@ def submit(request):
     is_valid = True
     if cart.num_items == 0:
         is_valid = False
-        request.notifications.create(
-            "There are no items your shopping list!", "error"
-        )
+        request.notifications.create("There are no items your shopping list!", "error")
     if not member_name:
         is_valid = False
         request.notifications.create("Please enter your name", "error")
@@ -233,9 +219,7 @@ def submit(request):
         )
     if not member_email or not isAddressValid(member_email):
         is_valid = False
-        request.notifications.create(
-            "Please check that your email address is valid", "error"
-        )
+        request.notifications.create("Please check that your email address is valid", "error")
 
     if not is_valid:
         return render(
@@ -265,14 +249,14 @@ def submit(request):
     success = False
     try:
         mail = EmailMessage(
-            "[FruityNuttersOrder] {0}".format(member_name),
+            f"[FruityNuttersOrder] {member_name}",
             email_message,
             ORDER_FORM_SEND_EMAIL,
             email_to,
             headers={"Reply-To": ORDER_FORM_REPLY_TO_EMAIL},
         )
         mail.attach(
-            "{0}_order_form.pdf".format(slug_name),
+            f"{slug_name}_order_form.pdf",
             buffer.getvalue(),
             "application/pdf",
         )
@@ -280,9 +264,7 @@ def submit(request):
     except SMTPException as e:
         request.notifications.create(
             "There was a problem submitting your order :( . "
-            "Please email {0} to let us know what is says here: {1}".format(
-                ORDER_FORM_REPLY_TO_EMAIL, str(e)
-            ),
+            f"Please email {ORDER_FORM_REPLY_TO_EMAIL} to let us know what is says here: {e!s}",
             "error",
         )
     else:
@@ -290,15 +272,11 @@ def submit(request):
         cart.delete()
         cart.save()
         success = True
-        request.notifications.create(
-            "Your order has been submitted! Ta very much!", "success"
-        )
+        request.notifications.create("Your order has been submitted! Ta very much!", "success")
     finally:
         buffer.close()
 
-    return render(
-        request, "review.html", {"cart": cart, "submit_success": success}
-    )
+    return render(request, "review.html", {"cart": cart, "submit_success": success})
 
 
 @csrf_exempt

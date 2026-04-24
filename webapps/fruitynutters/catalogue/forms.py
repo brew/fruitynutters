@@ -9,4 +9,4 @@ class PageAdminModelForm(forms.ModelForm):
 
     class Meta:
         model = Page
-        fields = "__all__"
+        fields = ("name", "title", "body")

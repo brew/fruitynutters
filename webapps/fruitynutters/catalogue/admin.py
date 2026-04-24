@@ -6,9 +6,7 @@ from .models import Aisle, Brand, Bundle, Item, Page
 
 @admin.register(Aisle)
 class AisleAdmin(admin.ModelAdmin):
-    fieldsets = (
-        (None, {"fields": (("name", "sort_name"), "description", "active")}),
-    )
+    fieldsets = ((None, {"fields": (("name", "sort_name"), "description", "active")}),)
     list_display = ("name", "sort_name", "active")
     prepopulated_fields = {"sort_name": ("name",)}
 

@@ -18,9 +18,7 @@ def info_page(request, page_name):
 def aisle_index(request):
     aisle_list = Aisle.objects.filter(active=True)
     cart = get_session_cart(request.session)
-    response = render(
-        request, "aisle_index.html", {"aisle_list": aisle_list, "cart": cart}
-    )
+    response = render(request, "aisle_index.html", {"aisle_list": aisle_list, "cart": cart})
     response["Cache-Control"] = "no-cache, no-store, must-revalidate"
     return response
 

@@ -26,14 +26,14 @@ class OrderForm(FPDF):
         self.cell(
             0,
             6,
-            "{0}  {1}".format(self.member_name, self.member_phone),
+            f"{self.member_name}  {self.member_phone}",
             align=Align.C,
         )
 
 
 def _format_money(value):
     try:
-        return "{0:.2f}".format(value)
+        return f"{value:.2f}"
     except (TypeError, ValueError):
         return str(value)
 
@@ -63,22 +63,20 @@ def createOrderForm(cart, member_details):
             product_label = cart_item.product.order_name
             if cart_item.product.bundle and cart_item.cart_bundle:
                 bundle_parts = [
-                    "{0} x {1}".format(bi.product.order_name, bi.quantity)
+                    f"{bi.product.order_name} x {bi.quantity}"
                     for bi in cart_item.cart_bundle.cartitem_set.all()
                 ]
                 if bundle_parts:
-                    product_label = "{0}: {1}".format(
-                        product_label, ", ".join(bundle_parts)
-                    )
+                    product_label = "{}: {}".format(product_label, ", ".join(bundle_parts))
             table.row((quantity, product_label, _format_money(cart_item.line_total)))
 
         table.row(("", "Total cost", _format_money(cart.total)))
 
         for writein in cart.cartwriteinitem_set.all():
-            table.row(("", "{0} -- {1}".format(writein.name, writein.code), ""))
+            table.row(("", f"{writein.name} -- {writein.code}", ""))
 
         for virtualshop in cart.cartvirtualshopitem_set.all():
-            table.row((str(virtualshop.quantity), "{0} -- VS".format(virtualshop.name), ""))
+            table.row((str(virtualshop.quantity), f"{virtualshop.name} -- VS", ""))
 
     buffer = BytesIO(bytes(pdf.output()))
     return buffer

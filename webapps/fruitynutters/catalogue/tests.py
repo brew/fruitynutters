@@ -49,9 +49,7 @@ class ItemSizeTestCase(TestCase):
         self.assertIsNone(self._item().size)
 
     def test_size_with_type(self):
-        self.assertEqual(
-            self._item(measure_per_unit=25, measure_type="g").size, "25g"
-        )
+        self.assertEqual(self._item(measure_per_unit=25, measure_type="g").size, "25g")
 
     def test_size_with_no_type(self):
         self.assertEqual(self._item(measure_per_unit=25).size, "25")
@@ -75,9 +73,7 @@ class ItemHasBundleTestCase(TestCase):
 
 class InfoPageViewTestCase(TestCase):
     def setUp(self):
-        self.page = Page.objects.create(
-            name="index", title="Home", body="<p>Welcome</p>"
-        )
+        self.page = Page.objects.create(name="index", title="Home", body="<p>Welcome</p>")
 
     def test_info_page_renders(self):
         response = self.client.get("/")
@@ -98,12 +94,8 @@ class InfoPageViewTestCase(TestCase):
 
 class AisleViewsTestCase(TestCase):
     def setUp(self):
-        self.active_aisle = Aisle.objects.create(
-            active=True, name="Grains", sort_name="grains"
-        )
-        self.inactive_aisle = Aisle.objects.create(
-            active=False, name="Hidden", sort_name="hidden"
-        )
+        self.active_aisle = Aisle.objects.create(active=True, name="Grains", sort_name="grains")
+        self.inactive_aisle = Aisle.objects.create(active=False, name="Hidden", sort_name="hidden")
         Item.objects.create(
             name="Oats",
             order_name="Oats",
@@ -135,9 +127,7 @@ class AisleViewsTestCase(TestCase):
         self.assertIn("no-cache", response["Cache-Control"])
 
     def test_aisle_detail_only_active_items(self):
-        response = self.client.get(
-            "/catalogue/aisle/{0}/".format(self.active_aisle.id)
-        )
+        response = self.client.get(f"/catalogue/aisle/{self.active_aisle.id}/")
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Oats")
         self.assertNotContains(response, "Secret")
@@ -168,9 +158,7 @@ class ResetItemsTestCase(TestCase):
         self.assertIn("/admin/login/", response["Location"])
 
     def test_reset_resets_flags(self):
-        user = get_user_model().objects.create_user(
-            "staff", "s@s.com", "pw", is_staff=True
-        )
+        user = get_user_model().objects.create_user("staff", "s@s.com", "pw", is_staff=True)
         client = Client()
         client.force_login(user)
         response = client.get("/catalogue/reset/")
@@ -184,13 +172,9 @@ class CustomAdminTestCase(TestCase):
     """Locks in the custom admin behaviour the cooperative relies on."""
 
     def setUp(self):
-        self.admin = get_user_model().objects.create_superuser(
-            "super", "super@example.com", "pw"
-        )
+        self.admin = get_user_model().objects.create_superuser("super", "super@example.com", "pw")
         self.client.force_login(self.admin)
-        self.aisle = Aisle.objects.create(
-            active=True, name="Nuts", sort_name="04"
-        )
+        self.aisle = Aisle.objects.create(active=True, name="Nuts", sort_name="04")
         self.item = Item.objects.create(
             name="Walnuts",
             sort_name="walnuts",
@@ -212,7 +196,7 @@ class CustomAdminTestCase(TestCase):
         response = self.client.get("/admin/catalogue/item/")
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'id="reset_items_button"')
-        self.assertContains(response, '/catalogue/reset/')
+        self.assertContains(response, "/catalogue/reset/")
 
     def test_reset_items_collapsible_filter_script_rendered(self):
         """The custom change_list.html also loads the jQuery click-to-toggle
@@ -262,9 +246,7 @@ class CustomAdminTestCase(TestCase):
     # --- save_as ("Save as new") on ItemAdmin ---
 
     def test_item_change_form_has_save_as_new_button(self):
-        response = self.client.get(
-            "/admin/catalogue/item/{0}/change/".format(self.item.id)
-        )
+        response = self.client.get(f"/admin/catalogue/item/{self.item.id}/change/")
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'name="_saveasnew"')
 
@@ -273,7 +255,7 @@ class CustomAdminTestCase(TestCase):
         with the edited values rather than overwriting the original."""
         original_id = self.item.id
         response = self.client.post(
-            "/admin/catalogue/item/{0}/change/".format(self.item.id),
+            f"/admin/catalogue/item/{self.item.id}/change/",
             data={
                 "name": "Walnut pieces",
                 "sort_name": "walnut-pieces",
@@ -291,9 +273,7 @@ class CustomAdminTestCase(TestCase):
         )
         self.assertIn(response.status_code, (200, 302))
         self.assertTrue(Item.objects.filter(id=original_id).exists())
-        self.assertTrue(
-            Item.objects.filter(name="Walnut pieces").exclude(id=original_id).exists()
-        )
+        self.assertTrue(Item.objects.filter(name="Walnut pieces").exclude(id=original_id).exists())
 
     # --- WYMEditor rich-text widget on PageAdmin ---
 
@@ -306,9 +286,7 @@ class CustomAdminTestCase(TestCase):
 
     def test_page_admin_change_form_keeps_wymeditor(self):
         page = Page.objects.create(name="home", title="Home", body="<p>hi</p>")
-        response = self.client.get(
-            "/admin/catalogue/page/{0}/change/".format(page.id)
-        )
+        response = self.client.get(f"/admin/catalogue/page/{page.id}/change/")
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'class="wymeditor"')
 
