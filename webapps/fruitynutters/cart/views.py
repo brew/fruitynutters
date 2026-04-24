@@ -1,6 +1,7 @@
 import logging
 from smtplib import SMTPException
 
+from django.contrib import messages
 from django.core.mail import EmailMessage
 from django.http import HttpResponse, HttpResponseForbidden
 from django.shortcuts import redirect, render
@@ -31,7 +32,7 @@ def add_to_cart(request, item_id, quantity=1):
     cart = get_session_cart(request.session)
 
     if not item_to_add.active or not item_to_add.aisle.active:
-        request.notifications.create(Cart.CART_ITEM_UNAVAILABLE_ERROR, "cart_error")
+        messages.error(request, Cart.CART_ITEM_UNAVAILABLE_ERROR, extra_tags="cart")
     else:
         quantity = int(request.POST.get("quantity", quantity))
 
@@ -42,7 +43,7 @@ def add_to_cart(request, item_id, quantity=1):
                 for k, v in request.POST.items()
                 if k.startswith("bi:") and v != "" and int(v) > 0
             ]
-            request.notifications.create(Cart.CART_BUNDLE_ADDED_NOTICE, "cart_information")
+            messages.info(request, Cart.CART_BUNDLE_ADDED_NOTICE, extra_tags="cart")
 
         cart.add_item(chosen_item=item_to_add, number_added=quantity, bundle_items=bundle)
         cart.remove_multiple_cart_item(chosen_item_id=item_to_add.id)
@@ -65,10 +66,10 @@ def add_writein_to_cart(request):
     is_valid = True
     if not description:
         is_valid = False
-        request.notifications.create("Please add a description.", "writein_error")
+        messages.error(request, "Please add a description.", extra_tags="writein")
     if not code:
         is_valid = False
-        request.notifications.create("Please add a product code.", "writein_error")
+        messages.error(request, "Please add a product code.", extra_tags="writein")
 
     if is_valid:
         cart.add_writein_item(name=description, code=code)
@@ -100,16 +101,16 @@ def add_virtualshop_item_to_cart(request):
     is_valid = True
     if not description:
         is_valid = False
-        request.notifications.create("Please add a description.", "cart_error")
+        messages.error(request, "Please add a description.", extra_tags="cart")
     if not quantity:
         is_valid = False
-        request.notifications.create("Please add a quantity.", "cart_error")
+        messages.error(request, "Please add a quantity.", extra_tags="cart")
 
     if is_valid:
         try:
             quantity = int(quantity)
         except ValueError:
-            request.notifications.create("Quantity must be a number.", "cart_error")
+            messages.error(request, "Quantity must be a number.", extra_tags="cart")
             return render(request, "cart.html", {"cart": cart})
         cart.add_virtualshop_item(name=description, quantity=quantity)
 
@@ -129,14 +130,14 @@ def update_cart(request):
             (Item.objects.get(id__exact=k), int(v)) for k, v in request.POST.items() if k.isdigit()
         ]
     except ValueError:
-        request.notifications.create(Cart.CART_INVALID_UPDATE_NUMBER_ERROR, "cart_error")
+        messages.error(request, Cart.CART_INVALID_UPDATE_NUMBER_ERROR, extra_tags="cart")
         return render(request, "cart.html", {"cart": cart})
 
     for item_to_update, new_quantity in items_to_update:
         if not item_to_update.has_bundle:
             cart.update_item(item_to_update, new_quantity)
         else:
-            request.notifications.create(Cart.CART_BUNDLE_UPDATE_WARNING, "cart_warning")
+            messages.warning(request, Cart.CART_BUNDLE_UPDATE_WARNING, extra_tags="cart")
 
     return render(request, "cart.html", {"cart": cart})
 
@@ -207,19 +208,19 @@ def submit(request):
     is_valid = True
     if cart.num_items == 0:
         is_valid = False
-        request.notifications.create("There are no items your shopping list!", "error")
+        messages.error(request, "There are no items your shopping list!")
     if not member_name:
         is_valid = False
-        request.notifications.create("Please enter your name", "error")
+        messages.error(request, "Please enter your name")
     if not member_phone:
         is_valid = False
-        request.notifications.create(
+        messages.error(
+            request,
             "Please provide a phone number in case we need to contact you",
-            "error",
         )
     if not member_email or not isAddressValid(member_email):
         is_valid = False
-        request.notifications.create("Please check that your email address is valid", "error")
+        messages.error(request, "Please check that your email address is valid")
 
     if not is_valid:
         return render(
@@ -262,17 +263,17 @@ def submit(request):
         )
         mail.send()
     except SMTPException as e:
-        request.notifications.create(
+        messages.error(
+            request,
             "There was a problem submitting your order :( . "
             f"Please email {ORDER_FORM_REPLY_TO_EMAIL} to let us know what is says here: {e!s}",
-            "error",
         )
     else:
         cart.empty()
         cart.delete()
         cart.save()
         success = True
-        request.notifications.create("Your order has been submitted! Ta very much!", "success")
+        messages.success(request, "Your order has been submitted! Ta very much!")
     finally:
         buffer.close()
 

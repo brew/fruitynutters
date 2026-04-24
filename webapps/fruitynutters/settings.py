@@ -2,6 +2,7 @@ import logging.config
 import os
 
 import environ
+from django.contrib.messages import constants as message_constants
 
 env = environ.Env(
     DEBUG=(bool, True),
@@ -66,7 +67,6 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
-                "fruitynutters.notifications.notifications",
                 "django.template.context_processors.media",
             ],
         },
@@ -80,9 +80,11 @@ MIDDLEWARE = [
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
-    "fruitynutters.notifications.NotificationMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
 ]
+
+# CSS uses `.information` class; Django's default INFO.tag is `info`.
+MESSAGE_TAGS = {message_constants.INFO: "information"}
 
 APPEND_SLASH = True
 

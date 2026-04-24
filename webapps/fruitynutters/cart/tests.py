@@ -346,10 +346,12 @@ class AdminSmokeTestCase(TestCase):
         self.assertEqual(response.status_code, 404)
 
 
-class NotificationMiddlewareTestCase(TestCase):
-    """Smoke tests for the custom notifications middleware."""
+class FlashMessagesTestCase(TestCase):
+    """Smoke test: post → redirect → render doesn't error across the session
+    boundary. Message *visibility* on the redirect target is separately
+    covered by the assertContains checks elsewhere in this file."""
 
-    def test_notifications_survive_one_redirect(self):
+    def test_message_survives_one_redirect(self):
         aisle = Aisle.objects.create(active=True)
         product = _make_item(aisle)
         product.active = False
