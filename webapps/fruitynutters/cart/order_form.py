@@ -14,11 +14,11 @@ from fpdf.enums import Align
 
 class OrderForm(FPDF):
     def __init__(self, member_name, member_phone):
-        super().__init__(orientation="L", format="A4", unit="mm")
+        super().__init__(orientation="P", format="A4", unit="mm")
         self.member_name = member_name
         self.member_phone = member_phone
-        self.set_margins(left=7, top=2, right=7)
-        self.set_auto_page_break(auto=True, margin=12)
+        self.set_margins(left=20, top=20, right=20)
+        self.set_auto_page_break(auto=True, margin=20)
 
     def footer(self):
         self.set_y(-10)
