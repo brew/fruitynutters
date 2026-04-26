@@ -93,6 +93,14 @@ Start services:
 docker-compose -f docker-compose.yml up db app nginx
 ```
 
+#### Running tests
+
+```sh
+uv run pytest
+```
+
+Tests use `fruitynutters.test_settings` — no env setup needed.
+
 #### Linting and formatting
 
 Ruff is wired up via the `dev` dependency group. Run `uv run ruff check webapps/`
