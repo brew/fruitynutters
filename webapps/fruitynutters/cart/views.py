@@ -1,17 +1,17 @@
 import logging
 from smtplib import SMTPException
 
+from django.conf import settings
 from django.contrib import messages
-from django.core.mail import EmailMessage
 from django.http import HttpResponse, HttpResponseForbidden
 from django.shortcuts import redirect, render
 from django.template.defaultfilters import slugify
 from django.views.decorators.csrf import csrf_exempt
 
+from fruitynutters.cart.delivery import get_order_delivery
 from fruitynutters.cart.models import Cart
 from fruitynutters.cart.order_form import createOrderForm
 from fruitynutters.catalogue.models import Item
-from fruitynutters.settings import ORDER_FORM_REPLY_TO_EMAIL, ORDER_FORM_SEND_EMAIL
 from fruitynutters.util import get_session_cart, isAddressValid
 
 log = logging.getLogger("cart")
@@ -236,37 +236,23 @@ def submit(request):
         )
 
     buffer = createOrderForm(cart, request.POST)
-
-    email_to = [ORDER_FORM_REPLY_TO_EMAIL, member_email]
-    email_message = "Order attached. \n\n"
-    if order_comments:
-        email_message += "The order has the following comments:\n"
-        email_message += "#####################\n\n"
-        email_message += order_comments
-        email_message += "\n\n"
-
-    slug_name = slugify(member_name)
+    filename = f"{slugify(member_name)}_order_form.pdf"
 
     success = False
     try:
-        mail = EmailMessage(
-            f"[FruityNuttersOrder] {member_name}",
-            email_message,
-            ORDER_FORM_SEND_EMAIL,
-            email_to,
-            headers={"Reply-To": ORDER_FORM_REPLY_TO_EMAIL},
-        )
-        mail.attach(
-            f"{slug_name}_order_form.pdf",
+        get_order_delivery().deliver(
             buffer.getvalue(),
-            "application/pdf",
+            filename,
+            member_name,
+            member_email,
+            order_comments,
         )
-        mail.send()
-    except SMTPException as e:
+    except (SMTPException, OSError) as e:
         messages.error(
             request,
             "There was a problem submitting your order :( . "
-            f"Please email {ORDER_FORM_REPLY_TO_EMAIL} to let us know what is says here: {e!s}",
+            f"Please email {settings.ORDER_FORM_REPLY_TO_EMAIL} to let us know "
+            f"what is says here: {e!s}",
         )
     else:
         cart.empty()

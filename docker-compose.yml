@@ -11,6 +11,8 @@ services:
       DJANGO_ADMINS:
       ORDER_FORM_SEND_EMAIL:
       ORDER_FORM_REPLY_TO_EMAIL:
+      ORDER_DELIVERY_BACKEND:
+      ORDER_DELIVERY_OUTPUT_DIR:
     restart: always
     expose:
       - "8000"
@@ -19,6 +21,7 @@ services:
     volumes:
       - ./volumes/static:/opt/services/djangoapp/static
       - ./volumes/media:/opt/services/djangoapp/media
+      - ./volumes/order-pdfs:/opt/services/djangoapp/order-pdfs
 
   nginx:
     image: nginx:latest

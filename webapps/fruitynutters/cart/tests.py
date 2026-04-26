@@ -1,9 +1,17 @@
+import tempfile
 from decimal import Decimal
+from pathlib import Path
 
 from django.contrib.auth import get_user_model
 from django.core import mail
+from django.core.exceptions import ImproperlyConfigured
 from django.test import TestCase, override_settings
 
+from fruitynutters.cart.delivery import (
+    EmailOrderDelivery,
+    FileSystemOrderDelivery,
+    get_order_delivery,
+)
 from fruitynutters.cart.models import (
     Cart,
     CartItem,
@@ -363,3 +371,119 @@ class FlashMessagesTestCase(TestCase):
             follow=True,
         )
         self.assertEqual(response.status_code, 200)
+
+
+@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+class EmailOrderDeliveryTestCase(TestCase):
+    def test_deliver_sends_message_with_pdf_attachment(self):
+        EmailOrderDelivery().deliver(
+            b"%PDF-1.4 test",
+            "alice_order_form.pdf",
+            "Alice",
+            "alice@example.com",
+            "Please deliver Wednesday",
+        )
+        self.assertEqual(len(mail.outbox), 1)
+        message = mail.outbox[0]
+        self.assertIn("Alice", message.subject)
+        self.assertIn("alice@example.com", message.to)
+        self.assertIn("Please deliver Wednesday", message.body)
+        filename, content, mimetype = message.attachments[0]
+        self.assertEqual(filename, "alice_order_form.pdf")
+        self.assertEqual(mimetype, "application/pdf")
+        self.assertEqual(content, b"%PDF-1.4 test")
+
+    def test_deliver_omits_comments_block_when_empty(self):
+        EmailOrderDelivery().deliver(
+            b"%PDF-1.4 test",
+            "x.pdf",
+            "Alice",
+            "alice@example.com",
+            "",
+        )
+        self.assertNotIn("comments", mail.outbox[0].body)
+
+
+class FileSystemOrderDeliveryTestCase(TestCase):
+    def test_deliver_writes_pdf_to_output_dir(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with override_settings(ORDER_DELIVERY_OUTPUT_DIR=tmp):
+                FileSystemOrderDelivery().deliver(
+                    b"%PDF-1.4 test",
+                    "alice.pdf",
+                    "Alice",
+                    "alice@example.com",
+                    "",
+                )
+            written = Path(tmp, "alice.pdf")
+            self.assertTrue(written.exists())
+            self.assertEqual(written.read_bytes(), b"%PDF-1.4 test")
+
+    def test_deliver_overwrites_existing_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            existing = Path(tmp, "alice.pdf")
+            existing.write_bytes(b"old")
+            with override_settings(ORDER_DELIVERY_OUTPUT_DIR=tmp):
+                FileSystemOrderDelivery().deliver(
+                    b"new",
+                    "alice.pdf",
+                    "Alice",
+                    "alice@example.com",
+                    "",
+                )
+            self.assertEqual(existing.read_bytes(), b"new")
+
+    @override_settings(ORDER_DELIVERY_OUTPUT_DIR=None)
+    def test_deliver_without_output_dir_raises(self):
+        with self.assertRaises(ImproperlyConfigured):
+            FileSystemOrderDelivery().deliver(
+                b"%PDF",
+                "x.pdf",
+                "Alice",
+                "alice@example.com",
+                "",
+            )
+
+
+class GetOrderDeliveryTestCase(TestCase):
+    def test_default_is_email_backend(self):
+        self.assertIsInstance(get_order_delivery(), EmailOrderDelivery)
+
+    @override_settings(ORDER_DELIVERY_BACKEND="filesystem")
+    def test_filesystem_backend_selected(self):
+        self.assertIsInstance(get_order_delivery(), FileSystemOrderDelivery)
+
+    @override_settings(ORDER_DELIVERY_BACKEND="carrier-pigeon")
+    def test_unknown_backend_raises(self):
+        with self.assertRaises(ImproperlyConfigured):
+            get_order_delivery()
+
+
+class CartSubmitFileSystemBackendTestCase(TestCase):
+    """End-to-end submit flow with the filesystem delivery backend wired up."""
+
+    def setUp(self):
+        self.aisle = Aisle.objects.create(active=True)
+        self.product = _make_item(self.aisle)
+        self.client.post(f"/cart/{self.product.id}/add/", data={"quantity": 1})
+
+    def test_submit_writes_pdf_and_sends_no_email(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with override_settings(
+                ORDER_DELIVERY_BACKEND="filesystem",
+                ORDER_DELIVERY_OUTPUT_DIR=tmp,
+                EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+            ):
+                response = self.client.post(
+                    "/cart/submit/",
+                    data={
+                        "member_name": "Alice Smith",
+                        "member_email": "alice@example.com",
+                        "member_phone": "01234567",
+                    },
+                )
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(len(mail.outbox), 0)
+            written = list(Path(tmp).glob("*.pdf"))
+            self.assertEqual(len(written), 1)
+            self.assertTrue(written[0].read_bytes().startswith(b"%PDF"))

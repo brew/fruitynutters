@@ -26,6 +26,11 @@ DJANGO_ADMINS=Fred Smith:fredsmith@example.com
 ORDER_FORM_SEND_EMAIL='mailbot@example.com'
 ORDER_FORM_REPLY_TO_EMAIL='friendly_volunteer@example.com'
 
+# Order delivery: 'email' (default, prod) or 'filesystem' (dev — saves
+# the PDF to ORDER_DELIVERY_OUTPUT_DIR instead of emailing it).
+ORDER_DELIVERY_BACKEND='email'
+ORDER_DELIVERY_OUTPUT_DIR=
+
 # db
 POSTGRES_PASSWORD=secret
 POSTGRES_USER=dbuser
@@ -69,6 +74,14 @@ Start the django development server with the `.env.dev` file:
 ```sh
 ENV_PATH=./.env.dev ./webapps/manage.py runserver
 ```
+
+#### Saving order PDFs to disk instead of emailing them
+
+In dev you usually don't want submitted orders firing off real emails. Set
+`ORDER_DELIVERY_BACKEND='filesystem'` and point `ORDER_DELIVERY_OUTPUT_DIR`
+at a writable directory. Submitted orders will land there as `.pdf` files
+you can open directly. `docker-compose.yml` mounts `./volumes/order-pdfs`
+into the app container at `/opt/services/djangoapp/order-pdfs` for this.
 
 #### Use Nginx with development configuration
 
