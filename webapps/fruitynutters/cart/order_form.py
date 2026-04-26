@@ -10,6 +10,9 @@ from io import BytesIO
 
 from fpdf import FPDF
 from fpdf.enums import Align
+from fpdf.fonts import FontFace
+
+BOLD = FontFace(emphasis="BOLD")
 
 
 class OrderForm(FPDF):
@@ -50,7 +53,7 @@ def createOrderForm(cart, member_details):
     with pdf.table(
         col_widths=(10, 55, 15),
         text_align=("CENTER", "LEFT", "RIGHT"),
-        headings_style=_heading_style(),
+        headings_style=BOLD,
         line_height=5,
     ) as table:
         table.row(("No.", "Product", "Cost"))
@@ -70,7 +73,7 @@ def createOrderForm(cart, member_details):
                     product_label = "{}: {}".format(product_label, ", ".join(bundle_parts))
             table.row((quantity, product_label, _format_money(cart_item.line_total)))
 
-        table.row(("", "Total cost", _format_money(cart.total)))
+        table.row(("", "Total cost", _format_money(cart.total)), style=BOLD)
 
         for writein in cart.cartwriteinitem_set.all():
             table.row(("", f"{writein.name} -- {writein.code}", ""))
@@ -80,9 +83,3 @@ def createOrderForm(cart, member_details):
 
     buffer = BytesIO(bytes(pdf.output()))
     return buffer
-
-
-def _heading_style():
-    from fpdf.fonts import FontFace
-
-    return FontFace(emphasis="BOLD")
