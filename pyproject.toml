@@ -18,11 +18,19 @@ dev = [
     "pytest-django",
     "ruff",
 ]
+# Browser tests, run on demand: `uv run --group e2e pytest -m e2e`.
+e2e = [
+    "pytest-playwright",
+    "pypdf",
+]
 
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "fruitynutters.test_settings"
 python_files = ["tests.py", "test_*.py", "*_tests.py"]
 pythonpath = ["webapps"]
+markers = ["e2e: browser tests, run on demand with `-m e2e`"]
+# Skipped by default; a `-m e2e` on the command line overrides this.
+addopts = "-m 'not e2e'"
 
 [tool.ruff]
 line-length = 100

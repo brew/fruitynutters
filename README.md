@@ -101,6 +101,17 @@ uv run pytest
 
 Tests use `fruitynutters.test_settings` — no env setup needed.
 
+#### Browser (end-to-end) tests
+
+`webapps/fruitynutters/e2e/` drives a shopper's journey in a real browser with
+Playwright: browse, fill a list, save details, submit, then check the order
+email and its PDF. These are skipped by `uv run pytest` and run on demand:
+
+```sh
+uv run --group e2e playwright install chromium   # once per machine
+uv run --group e2e pytest -m e2e                 # add --headed to watch
+```
+
 #### Linting and formatting
 
 Ruff is wired up via the `dev` dependency group. Run `uv run ruff check webapps/`
