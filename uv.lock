@@ -111,12 +111,12 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "pypdf" },
     { name = "pytest" },
     { name = "pytest-django" },
     { name = "ruff" },
 ]
 e2e = [
-    { name = "pypdf" },
     { name = "pytest-playwright" },
 ]
 
@@ -132,14 +132,12 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "pypdf" },
     { name = "pytest" },
     { name = "pytest-django" },
     { name = "ruff" },
 ]
-e2e = [
-    { name = "pypdf" },
-    { name = "pytest-playwright" },
-]
+e2e = [{ name = "pytest-playwright" }]
 
 [[package]]
 name = "greenlet"

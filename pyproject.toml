@@ -16,12 +16,12 @@ dependencies = [
 dev = [
     "pytest",
     "pytest-django",
+    "pypdf",
     "ruff",
 ]
 # Browser tests, run on demand: `uv run --group e2e pytest -m e2e`.
 e2e = [
     "pytest-playwright",
-    "pypdf",
 ]
 
 [tool.pytest.ini_options]
@@ -71,4 +71,6 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 # Test files are allowed to be a little scruffier.
-"**/tests.py" = ["E501"]
+# RUF001: the Unicode tests use curly quotes and dashes on purpose.
+"**/tests.py" = ["E501", "RUF001"]
+"**/e2e/test_*.py" = ["RUF001"]

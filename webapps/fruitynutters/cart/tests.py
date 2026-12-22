@@ -5,9 +5,10 @@ import json
 import tempfile
 from datetime import timedelta
 from decimal import Decimal
-from io import StringIO
+from io import BytesIO, StringIO
 from pathlib import Path
 
+import pypdf
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.sessions.backends.db import SessionStore
@@ -600,6 +601,100 @@ class ConvertLegacySessionsTestCase(TestCase):
         output = self._run("--dry-run")
         self.assertEqual(Session.objects.get(pk="member-session").session_data, original)
         self.assertIn("Would convert 1 sessions", output)
+
+
+def _pdf_text(pdf_bytes):
+    reader = pypdf.PdfReader(BytesIO(pdf_bytes))
+    return " ".join(" ".join(page.extract_text().split()) for page in reader.pages)
+
+
+class UnicodeOrderTestCase(TestCase):
+    """Names, products and write-ins are not limited to Latin-1."""
+
+    NAME = "Zoë O’Brien-Müller"
+    PRODUCT = "Dove’s Farm crème fraîche – 500g €"
+    WRITEIN = "Φέτα & сыр “extra”"
+    CODE = "ÉP™12"
+
+    def setUp(self):
+        aisle = Aisle.objects.create(active=True)
+        self.item = _make_item(aisle, name=self.PRODUCT, order_name=self.PRODUCT)
+        self.client.post(f"/cart/{self.item.id}/add/", HTTP_X_REQUESTED_WITH="XMLHttpRequest")
+
+    def _submit(self, name):
+        return self.client.post(
+            "/cart/submit/",
+            data={
+                "member_name": name,
+                "member_email": "zoe@example.com",
+                "member_phone": "01234 567890",
+                "order_comments": "Merci – à mercredi 🙂",
+            },
+        )
+
+    def test_cart_and_review_pages_show_unicode(self):
+        response = self.client.post(
+            "/cart/addwritein/",
+            data={"writein_description": self.WRITEIN, "writein_code": self.CODE},
+            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+        )
+        self.assertContains(response, "Φέτα &amp; сыр “extra”")
+        self.assertContains(response, self.CODE)
+        self.assertContains(response, "Dove’s Farm crème fraîche – 500g €")
+
+        self.client.post(
+            "/cart/savedetails/",
+            data={"member_name": self.NAME, "order_comments": "à mercredi 🙂"},
+        )
+        review = self.client.get("/cart/review/")
+        self.assertContains(review, self.NAME)
+        self.assertContains(review, "à mercredi 🙂")
+
+    def test_order_with_unicode_everywhere_is_submitted(self):
+        self.client.post(
+            "/cart/addwritein/",
+            data={"writein_description": self.WRITEIN, "writein_code": self.CODE},
+        )
+
+        response = self._submit(self.NAME)
+
+        self.assertContains(response, "Your order has been submitted!")
+        self.assertEqual(len(mail.outbox), 1)
+        message = mail.outbox[0]
+        self.assertEqual(message.subject, f"[FruityNuttersOrder] {self.NAME}")
+        self.assertIn("Merci – à mercredi 🙂", message.body)
+        filename, content, _ = message.attachments[0]
+        self.assertEqual(filename, "zoe-obrien-muller_order_form.pdf")
+        text = _pdf_text(content)
+        self.assertIn(self.PRODUCT, text)
+        self.assertIn(f"{self.WRITEIN} -- {self.CODE}", text)
+        self.assertIn(self.NAME, text)
+
+    def test_characters_the_pdf_font_lacks_are_marked_not_dropped(self):
+        # No bundled font covers every script. The order must still go
+        # through, and what could not be printed must be visibly marked:
+        # a write-in that silently lost its description would be useless.
+        self.client.post(
+            "/cart/addwritein/",
+            data={"writein_description": "抹茶 matcha 🍵", "writein_code": "MT-7"},
+        )
+
+        response = self._submit("小林 Yuki")
+
+        self.assertContains(response, "Your order has been submitted!")
+        self.assertEqual(len(mail.outbox), 1)
+        message = mail.outbox[0]
+        self.assertEqual(message.subject, "[FruityNuttersOrder] 小林 Yuki")
+        filename, content, _ = message.attachments[0]
+        self.assertEqual(filename, "yuki_order_form.pdf")
+        text = _pdf_text(content)
+        self.assertIn("□□ matcha □ -- MT-7", text)
+        self.assertIn("□□ Yuki", text)
+        self.assertIn(self.PRODUCT, text)
+
+    def test_name_with_no_ascii_letters_still_gets_a_filename(self):
+        self._submit("小林")
+        self.assertEqual(mail.outbox[0].attachments[0][0], "order_form.pdf")
 
 
 class AddToCartRedirectTestCase(TestCase):

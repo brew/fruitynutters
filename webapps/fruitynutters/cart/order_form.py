@@ -4,9 +4,21 @@ The table layout mirrors the original pyrtf-ng output: a three-column
 grid (No. / Product / Cost) with rows for cart items, bundles, total,
 write-ins and virtual-shop items, with the member's name and phone in
 the page footer.
+
+Text is set in the bundled DejaVu Sans (see ``fonts/``). The PDF standard's
+built-in fonts only cover Latin-1, and fpdf2 raises on anything else, which
+would stop an order over a curly apostrophe in a name. DejaVu covers Latin,
+Greek, Cyrillic and common symbols.
+
+No single font covers every script. fpdf2 silently drops a character the
+font lacks (CJK, emoji), which on an order form would lose part of a
+write-in without anyone noticing, so each such character is printed as
+``MISSING_GLYPH`` instead: the order goes through and the gap is visible.
 """
 
+import logging
 from io import BytesIO
+from pathlib import Path
 
 from fpdf import FPDF
 from fpdf.enums import Align
@@ -14,22 +26,38 @@ from fpdf.fonts import FontFace
 
 BOLD = FontFace(emphasis="BOLD")
 
+FONT = "DejaVuSans"
+FONT_DIR = Path(__file__).parent / "fonts"
+
+MISSING_GLYPH = "\u25a1"  # WHITE SQUARE, which DejaVu does have
+
+# fontTools narrates every font-subsetting step at INFO; not useful in the
+# request log.
+logging.getLogger("fontTools").setLevel(logging.WARNING)
+
 
 class OrderForm(FPDF):
     def __init__(self, member_name, member_phone):
         super().__init__(orientation="P", format="A4", unit="mm")
         self.member_name = member_name
         self.member_phone = member_phone
+        self.add_font(FONT, "", FONT_DIR / "DejaVuSans.ttf")
+        self.add_font(FONT, "B", FONT_DIR / "DejaVuSans-Bold.ttf")
         self.set_margins(left=20, top=20, right=20)
         self.set_auto_page_break(auto=True, margin=20)
 
+    def printable(self, text, style=""):
+        """Return `text` with every character the font lacks made visible."""
+        covered = self.fonts[FONT.lower() + style].cmap
+        return "".join(c if ord(c) in covered else MISSING_GLYPH for c in str(text))
+
     def footer(self):
         self.set_y(-10)
-        self.set_font("Helvetica", "B", 12)
+        self.set_font(FONT, "B", 12)
         self.cell(
             0,
             6,
-            f"{self.member_name}  {self.member_phone}",
+            self.printable(f"{self.member_name}  {self.member_phone}", "B"),
             align=Align.C,
         )
 
@@ -48,7 +76,7 @@ def createOrderForm(cart, member_details):
 
     pdf = OrderForm(member_name, member_phone)
     pdf.add_page()
-    pdf.set_font("Helvetica", size=10)
+    pdf.set_font(FONT, size=10)
 
     with pdf.table(
         col_widths=(10, 55, 15),
@@ -71,15 +99,15 @@ def createOrderForm(cart, member_details):
                 ]
                 if bundle_parts:
                     product_label = "{}: {}".format(product_label, ", ".join(bundle_parts))
-            table.row((quantity, product_label, _format_money(cart_item.line_total)))
+            table.row((quantity, pdf.printable(product_label), _format_money(cart_item.line_total)))
 
         table.row(("", "Total cost", _format_money(cart.total)), style=BOLD)
 
         for writein in cart.cartwriteinitem_set.all():
-            table.row(("", f"{writein.name} -- {writein.code}", ""))
+            table.row(("", pdf.printable(f"{writein.name} -- {writein.code}"), ""))
 
         for virtualshop in cart.cartvirtualshopitem_set.all():
-            table.row((str(virtualshop.quantity), f"{virtualshop.name} -- VS", ""))
+            table.row((str(virtualshop.quantity), pdf.printable(f"{virtualshop.name} -- VS"), ""))
 
     buffer = BytesIO(bytes(pdf.output()))
     return buffer

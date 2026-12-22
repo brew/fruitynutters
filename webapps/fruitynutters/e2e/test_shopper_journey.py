@@ -188,3 +188,57 @@ def test_shopper_can_browse_fill_a_list_and_submit_an_order(
     assert CartItem.objects.count() == 0
     assert CartWriteinItem.objects.count() == 0
     assert browser_problems == []
+
+
+def test_order_with_unicode_text_goes_through(
+    live_server, page, transactional_db, browser_problems
+):
+    """Typed the way people type: curly quotes from a phone, accents, other
+    alphabets. Everything must display, survive the round trip and print."""
+    name = "Zoë O’Brien-Müller"
+    product = "Dove’s Farm crème fraîche – 500g €"
+    writein = "Φέτα & сыр “extra”"
+    comment = "Merci – à mercredi 🙂"
+    aisle = Aisle.objects.create(name="Crémerie & Café", sort_name="1", active=True)
+    item = _make_item(aisle, product, "3.20")
+    item.order_name = product
+    item.save()
+    cart_panel = page.locator("#cart_content")
+
+    page.goto(f"{live_server.url}/catalogue/aisle/{aisle.id}/")
+    expect(page.locator("#crumb")).to_contain_text("Crémerie & Café")
+    _add_from_aisle(page, product, 1)
+    expect(cart_panel.locator("ul.shopping_list")).to_contain_text(product)
+
+    cart_panel.get_by_role("link", name="Add a custom 'write-in' item").click()
+    cart_panel.get_by_label("Description").fill(writein)
+    cart_panel.get_by_label("Code").fill("ÉP™12")
+    _ajax_post(
+        page, r"/cart/addwritein/", cart_panel.get_by_role("button", name="Add custom item").click
+    )
+    expect(cart_panel.locator(".writein")).to_contain_text(writein)
+
+    page.get_by_role("button", name="Prepare for submission").click()
+    page.get_by_label("Your name (required)").fill(name)
+    page.get_by_label("Phone number (required)").fill("01234 567890")
+    page.get_by_label("Email (required)").fill("zoe@example.com")
+    page.get_by_label("Comments box").fill(comment)
+    page.get_by_role("button", name="Save details and continue shopping").click()
+    expect(page).to_have_url(re.compile(r"/catalogue/aisle/$"))
+    page.get_by_role("button", name="Prepare for submission").click()
+    expect(page.get_by_label("Your name (required)")).to_have_value(name)
+    expect(page.get_by_label("Comments box")).to_have_value(comment)
+
+    page.get_by_role("button", name="Submit your order").click()
+    expect(page.locator("#main_content")).to_contain_text("Your order has been submitted!")
+
+    assert len(mail.outbox) == 1
+    message = mail.outbox[0]
+    assert message.subject == f"[FruityNuttersOrder] {name}"
+    assert comment in message.body
+    reader = pypdf.PdfReader(io.BytesIO(message.attachments[0][1]))
+    pdf_text = " ".join(" ".join(p.extract_text().split()) for p in reader.pages)
+    assert product in pdf_text
+    assert f"{writein} -- ÉP™12" in pdf_text
+    assert name in pdf_text
+    assert browser_problems == []

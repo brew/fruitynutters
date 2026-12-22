@@ -241,7 +241,8 @@ def submit(request):
         )
 
     buffer = createOrderForm(cart, request.POST)
-    filename = f"{slugify(member_name)}_order_form.pdf"
+    # slugify keeps ASCII only, so a name in another script leaves nothing.
+    filename = "_".join(filter(None, [slugify(member_name), "order_form.pdf"]))
 
     success = False
     try:
