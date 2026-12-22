@@ -6,6 +6,10 @@ from django.utils.safestring import mark_safe
 class WYMEditor(forms.Textarea):
     class Media:
         js = (
+            # Listed so Django orders it before our own jQuery. jquery.init.js
+            # calls noConflict(true); loaded after ours, it removes the jQuery
+            # that WYMeditor needs and the editor never appears.
+            "admin/js/jquery.init.js",
             "javascript/jquery/jquery.js",
             "javascript/wymeditor/jquery.wymeditor.js",
         )
