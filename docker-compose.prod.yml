@@ -22,7 +22,8 @@ services:
       - ./volumes/media:/opt/services/djangoapp/media
 
   nginx:
-    image: nginx:latest
+    image: nginx:1.30.7
+    restart: always
     ports:
       - "80:80"
       - "443:443"
@@ -51,12 +52,13 @@ services:
       - "./volumes/db:/var/lib/postgresql/data"
       - "./volumes/pgdata:/tmp"
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
 
   certbot:
     depends_on:
       - nginx
     image: certbot/dns-digitalocean
+    restart: always
     volumes:
       - ./volumes/certbot:/etc/letsencrypt
     # check cert for renewal every 12 hrs
