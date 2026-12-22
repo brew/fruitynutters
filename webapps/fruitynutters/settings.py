@@ -26,6 +26,13 @@ DEBUG_TOOLBAR_CONFIG = {"INTERCEPT_REDIRECTS": False}
 ALLOWED_HOSTS = env("ALLOWED_HOSTS")
 INTERNAL_IPS = env("INTERNAL_IPS")
 
+# Django checks that a form post's Origin matches the site. nginx terminates
+# HTTPS and forwards plain HTTP, so Django cannot work the origin out for
+# itself: list the public address(es) here, scheme included, e.g.
+# CSRF_TRUSTED_ORIGINS=https://www.example.org,https://example.org
+# Without it every admin form post, starting with login, returns 403.
+CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
+
 DATABASES = {"default": env.db()}
 
 EMAIL_CONFIG = env.email_url("EMAIL_URL")

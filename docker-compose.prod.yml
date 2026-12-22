@@ -5,6 +5,7 @@ services:
       DEBUG:
       INTERNAL_IPS:
       ALLOWED_HOSTS:
+      CSRF_TRUSTED_ORIGINS:
       DATABASE_URL:
       SECRET_KEY:
       EMAIL_URL:

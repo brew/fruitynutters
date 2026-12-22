@@ -19,6 +19,9 @@ Provide the following config settings, either in an `.env` file, or as environme
 DEBUG=False
 INTERNAL_IPS=(127.0.0.1)
 ALLOWED_HOSTS=(.mygreatfoodcoopwebsite.org.uk,localhost)
+# Public address(es) of the site, with scheme. Needed for admin logins and saves.
+# For the dev compose stack use http://localhost:8000
+CSRF_TRUSTED_ORIGINS=https://www.mygreatfoodcoopwebsite.org.uk,https://mygreatfoodcoopwebsite.org.uk
 DATABASE_URL=postgres://dbuser:secret@db:5432/postgres
 SECRET_KEY='so-secret'
 EMAIL_URL=smtp://myemailuser:myemailpassword@smtp.example.com:587
