@@ -37,8 +37,10 @@ services:
     command: "/bin/sh -c 'while :; do sleep 6h & wait $${!}; nginx -s reload; done & nginx -g \"daemon off;\"'"
 
   db:
-    # Bumping this image alone does NOT upgrade the cluster on disk.
-    # Follow UPGRADE.md to dump pg9.6, swap the data dir, and restore.
+    # Bumping this image alone does NOT upgrade the cluster on disk: a data
+    # directory written by one major version will not start under another.
+    # Dump with the old version (pg_dump), move the old data directory
+    # aside, start this version on an empty one, then restore the dump.
     image: postgres:15
     restart: always
     environment:
