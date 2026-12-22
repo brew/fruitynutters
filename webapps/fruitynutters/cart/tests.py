@@ -1,11 +1,22 @@
+import base64
+import hashlib
+import hmac
+import json
 import tempfile
+from datetime import timedelta
 from decimal import Decimal
+from io import StringIO
 from pathlib import Path
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.contrib.sessions.backends.db import SessionStore
+from django.contrib.sessions.models import Session
 from django.core import mail
 from django.core.exceptions import ImproperlyConfigured
+from django.core.management import call_command
 from django.test import TestCase, override_settings
+from django.utils import timezone
 
 from fruitynutters.cart.delivery import (
     EmailOrderDelivery,
@@ -487,3 +498,105 @@ class CartSubmitFileSystemBackendTestCase(TestCase):
             written = list(Path(tmp).glob("*.pdf"))
             self.assertEqual(len(written), 1)
             self.assertTrue(written[0].read_bytes().startswith(b"%PDF"))
+
+
+def _legacy_session_data(data, secret=None, serialized=None):
+    """Encode a session the way Django <= 3.0 did, written out independently
+    of the command under test: base64(sha1-hmac-hex + ":" + compact json)."""
+    secret = secret or settings.SECRET_KEY
+    if serialized is None:
+        serialized = json.dumps(data, separators=(",", ":")).encode("latin-1")
+    key = hashlib.sha1(("django.contrib.sessionsSessionStore" + secret).encode()).digest()
+    digest = hmac.new(key, serialized, hashlib.sha1).hexdigest().encode()
+    return base64.b64encode(digest + b":" + serialized).decode("ascii")
+
+
+class ConvertLegacySessionsTestCase(TestCase):
+    def _store(self, key, session_data, days=30):
+        return Session.objects.create(
+            session_key=key,
+            session_data=session_data,
+            expire_date=timezone.now() + timedelta(days=days),
+        )
+
+    def _run(self, *args):
+        out = StringIO()
+        call_command("convert_legacy_sessions", *args, stdout=out)
+        return out.getvalue()
+
+    def test_legacy_session_is_unreadable_until_converted(self):
+        self._store("member-session", _legacy_session_data({"cart_id": 42}))
+        self.assertEqual(SessionStore(session_key="member-session").load(), {})
+
+        output = self._run()
+
+        self.assertEqual(SessionStore(session_key="member-session").load(), {"cart_id": 42})
+        self.assertIn("Converted 1 sessions (1 with a shopping list)", output)
+
+    def test_converted_session_finds_the_members_cart_again(self):
+        cart = Cart.objects.create()
+        cart.add_writein_item(name="Miso", code="MS042")
+        self._store("member-session", _legacy_session_data({"cart_id": cart.id}))
+        self._run()
+
+        self.client.cookies[settings.SESSION_COOKIE_NAME] = "member-session"
+        response = self.client.get("/cart/review/")
+
+        self.assertContains(response, "Miso")
+        self.assertEqual(Cart.objects.count(), 1)
+
+    def test_login_state_and_messages_are_dropped_but_the_list_is_kept(self):
+        legacy = {
+            "cart_id": 7,
+            "_auth_user_id": "1",
+            "_auth_user_backend": "django.contrib.auth.backends.ModelBackend",
+            "_auth_user_hash": "0" * 40,
+            "_messages": "[]",
+        }
+        self._store("staff-session", _legacy_session_data(legacy))
+        self._run()
+        self.assertEqual(SessionStore(session_key="staff-session").load(), {"cart_id": 7})
+
+    def test_bad_signature_is_left_alone(self):
+        original = _legacy_session_data({"cart_id": 1}, secret="some-other-secret-key")
+        self._store("forged-session", original)
+        output = self._run()
+        self.assertEqual(Session.objects.get(pk="forged-session").session_data, original)
+        self.assertIn("unreadable or bad signature: 1", output)
+        self.assertIn("Is SECRET_KEY the same", output)
+
+    def test_pickled_payload_is_never_loaded(self):
+        original = _legacy_session_data(None, serialized=b"\x80\x02}q\x01.")
+        self._store("ancient-session", original)
+        self._run()
+        self.assertEqual(Session.objects.get(pk="ancient-session").session_data, original)
+
+    def test_expired_sessions_are_ignored(self):
+        original = _legacy_session_data({"cart_id": 1})
+        self._store("expired-session", original, days=-1)
+        output = self._run()
+        self.assertEqual(Session.objects.get(pk="expired-session").session_data, original)
+        self.assertIn("Expired and ignored: 1", output)
+
+    def test_current_format_sessions_are_untouched_and_rerun_is_safe(self):
+        store = SessionStore()
+        store["cart_id"] = 9
+        store.save()
+        self._store("member-session", _legacy_session_data({"cart_id": 42}))
+        before = Session.objects.get(pk=store.session_key).session_data
+
+        self._run()
+        after_first = Session.objects.get(pk="member-session").session_data
+        output = self._run()
+
+        self.assertEqual(Session.objects.get(pk=store.session_key).session_data, before)
+        self.assertEqual(Session.objects.get(pk="member-session").session_data, after_first)
+        self.assertIn("Converted 0 sessions", output)
+        self.assertIn("Already in the current format: 2", output)
+
+    def test_dry_run_changes_nothing(self):
+        original = _legacy_session_data({"cart_id": 42})
+        self._store("member-session", original)
+        output = self._run("--dry-run")
+        self.assertEqual(Session.objects.get(pk="member-session").session_data, original)
+        self.assertIn("Would convert 1 sessions", output)
