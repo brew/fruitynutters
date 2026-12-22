@@ -600,3 +600,31 @@ class ConvertLegacySessionsTestCase(TestCase):
         output = self._run("--dry-run")
         self.assertEqual(Session.objects.get(pk="member-session").session_data, original)
         self.assertIn("Would convert 1 sessions", output)
+
+
+class AddToCartRedirectTestCase(TestCase):
+    def setUp(self):
+        self.item = _make_item(Aisle.objects.create(active=True))
+
+    def _add(self, next_url):
+        return self.client.post(f"/cart/{self.item.id}/add/", data={"next": next_url})
+
+    def test_local_next_is_followed(self):
+        self.assertRedirects(
+            self._add("/catalogue/aisle/3/"), "/catalogue/aisle/3/", fetch_redirect_response=False
+        )
+
+    def test_other_site_next_falls_back_to_home(self):
+        for target in (
+            "https://example.org/login",
+            "//example.org/login",
+            "http:example.org",
+            "/\\example.org",
+            "javascript:alert(1)",
+        ):
+            with self.subTest(target=target):
+                self.assertRedirects(self._add(target), "/", fetch_redirect_response=False)
+
+    def test_missing_next_goes_home(self):
+        response = self.client.post(f"/cart/{self.item.id}/add/")
+        self.assertRedirects(response, "/", fetch_redirect_response=False)

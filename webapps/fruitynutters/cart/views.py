@@ -6,6 +6,7 @@ from django.contrib import messages
 from django.http import HttpResponse, HttpResponseForbidden
 from django.shortcuts import redirect, render
 from django.template.defaultfilters import slugify
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.csrf import csrf_exempt
 
 from fruitynutters.cart.delivery import get_order_delivery
@@ -50,7 +51,11 @@ def add_to_cart(request, item_id, quantity=1):
 
     if _is_ajax(request):
         return render(request, "cart.html", {"cart": cart})
-    return redirect(request.POST.get("next", "/"))
+    # `next` comes from the form; only ever send people back into this site.
+    next_url = request.POST.get("next", "/")
+    if not url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}):
+        next_url = "/"
+    return redirect(next_url)
 
 
 @csrf_exempt
