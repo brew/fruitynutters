@@ -6,23 +6,29 @@ from django.utils.safestring import mark_safe
 class WYMEditor(forms.Textarea):
     class Media:
         js = (
-            'javascript/jquery/jquery.js',
-            'javascript/wymeditor/jquery.wymeditor.js',
+            # Listed so Django orders it before our own jQuery. jquery.init.js
+            # calls noConflict(true); loaded after ours, it removes the jQuery
+            # that WYMeditor needs and the editor never appears.
+            "admin/js/jquery.init.js",
+            "javascript/jquery/jquery.js",
+            "javascript/wymeditor/jquery.wymeditor.js",
         )
 
     def __init__(self, language=None, attrs=None):
         self.language = language or settings.LANGUAGE_CODE[:2]
-        self.attrs = {'class': 'wymeditor'}
+        default_attrs = {"class": "wymeditor"}
         if attrs:
-            self.attrs.update(attrs)
-        super(WYMEditor, self).__init__(attrs)
+            default_attrs.update(attrs)
+        super().__init__(default_attrs)
 
-    def render(self, name, value, attrs=None):
-        rendered = super(WYMEditor, self).render(name, value, attrs)
-        return rendered + mark_safe(u'''<script type="text/javascript">
-            jQuery('#id_%s').wymeditor({
+    def render(self, name, value, attrs=None, renderer=None):
+        rendered = super().render(name, value, attrs, renderer)
+        return rendered + mark_safe(
+            f"""<script type="text/javascript">
+            jQuery('#id_{name}').wymeditor({{
                 updateSelector: '.submit-row input[type=submit]',
                 updateEvent: 'click',
-                lang: '%s',
-            });
-            </script>''' % (name, self.language))
+                lang: '{self.language}',
+            }});
+            </script>"""
+        )

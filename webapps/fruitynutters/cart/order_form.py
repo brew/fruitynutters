@@ -1,193 +1,113 @@
-# -*- coding: utf-8 -*-
+"""Generate the printable order form PDF that's emailed on checkout.
 
-from rtfng.Elements import StyleSheet, Document
-from rtfng.Styles import TextStyle, ParagraphStyle
-from rtfng.PropertySets import (TextPropertySet,
-                                ParagraphPropertySet,
-                                BorderPropertySet,
-                                FramePropertySet,
-                                MarginsPropertySet,
-                                Paper)
-from rtfng.document.section import Section
-from rtfng.document.paragraph import Paragraph, Table, Cell
-from rtfng.Constants import Languages
-from rtfng.Renderer import Renderer
+The table layout mirrors the original pyrtf-ng output: a three-column
+grid (No. / Product / Cost) with rows for cart items, bundles, total,
+write-ins and virtual-shop items, with the member's name and phone in
+the page footer.
 
-from cStringIO import StringIO
+Text is set in the bundled DejaVu Sans (see ``fonts/``). The PDF standard's
+built-in fonts only cover Latin-1, and fpdf2 raises on anything else, which
+would stop an order over a curly apostrophe in a name. DejaVu covers Latin,
+Greek, Cyrillic and common symbols.
+
+No single font covers every script. fpdf2 silently drops a character the
+font lacks (CJK, emoji), which on an order form would lose part of a
+write-in without anyone noticing, so each such character is printed as
+``MISSING_GLYPH`` instead: the order goes through and the gap is visible.
+"""
+
+import logging
+from io import BytesIO
+from pathlib import Path
+
+from fpdf import FPDF
+from fpdf.enums import Align
+from fpdf.fonts import FontFace
+
+BOLD = FontFace(emphasis="BOLD")
+
+FONT = "DejaVuSans"
+FONT_DIR = Path(__file__).parent / "fonts"
+
+MISSING_GLYPH = "\u25a1"  # WHITE SQUARE, which DejaVu does have
+
+# fontTools narrates every font-subsetting step at INFO; not useful in the
+# request log.
+logging.getLogger("fontTools").setLevel(logging.WARNING)
+
+
+class OrderForm(FPDF):
+    def __init__(self, member_name, member_phone):
+        super().__init__(orientation="P", format="A4", unit="mm")
+        self.member_name = member_name
+        self.member_phone = member_phone
+        self.add_font(FONT, "", FONT_DIR / "DejaVuSans.ttf")
+        self.add_font(FONT, "B", FONT_DIR / "DejaVuSans-Bold.ttf")
+        self.set_margins(left=20, top=20, right=20)
+        self.set_auto_page_break(auto=True, margin=20)
+
+    def printable(self, text, style=""):
+        """Return `text` with every character the font lacks made visible."""
+        covered = self.fonts[FONT.lower() + style].cmap
+        return "".join(c if ord(c) in covered else MISSING_GLYPH for c in str(text))
+
+    def footer(self):
+        self.set_y(-10)
+        self.set_font(FONT, "B", 12)
+        self.cell(
+            0,
+            6,
+            self.printable(f"{self.member_name}  {self.member_phone}", "B"),
+            align=Align.C,
+        )
+
+
+def _format_money(value):
+    try:
+        return f"{value:.2f}"
+    except (TypeError, ValueError):
+        return str(value)
 
 
 def createOrderForm(cart, member_details):
-    """Creates and returns an order form pdf."""
+    """Return a BytesIO containing the rendered order-form PDF."""
+    member_name = str(member_details.get("member_name") or "")
+    member_phone = str(member_details.get("member_phone") or "")
 
-    member_name = unicode(member_details.get('member_name'))
-    # member_email = unicode(member_details.get('member_email'))
-    member_phone = unicode(member_details.get('member_phone'))
-    # order_comments = unicode(member_details.get('order_comments'))
+    pdf = OrderForm(member_name, member_phone)
+    pdf.add_page()
+    pdf.set_font(FONT, size=10)
 
-    ss = makeReportStylesheet()
-    doc = Document(ss, default_language=Languages.EnglishUK)
-    paper = Paper('A4', 9, 'A4 297 x 210 mm', 16838, 11907)
-    section = Section(margins=MarginsPropertySet(top=100,
-                                                 left=400,
-                                                 bottom=100,
-                                                 right=400),
-                      paper=paper, landscape=True, headery=0, footery=300)
-    doc.Sections.append(section)
+    with pdf.table(
+        col_widths=(10, 55, 15),
+        text_align=("CENTER", "LEFT", "RIGHT"),
+        headings_style=BOLD,
+        line_height=5,
+    ) as table:
+        table.row(("No.", "Product", "Cost"))
 
-    footer_text = member_name + " " + member_phone
-    footer_p = Paragraph(ss.ParagraphStyles.Heading1)
-    footer_p.append(unicode(footer_text))
-    section.Footer.append(footer_p)
+        cart_items = cart.cartitem_set.all().order_by(
+            "product__picking_order", "product__aisle", "product__sort_name"
+        )
+        for cart_item in cart_items:
+            quantity = "PnM" if cart_item.cart_bundle else str(cart_item.quantity)
+            product_label = cart_item.product.order_name
+            if cart_item.product.bundle and cart_item.cart_bundle:
+                bundle_parts = [
+                    f"{bi.product.order_name} x {bi.quantity}"
+                    for bi in cart_item.cart_bundle.cartitem_set.all()
+                ]
+                if bundle_parts:
+                    product_label = "{}: {}".format(product_label, ", ".join(bundle_parts))
+            table.row((quantity, pdf.printable(product_label), _format_money(cart_item.line_total)))
 
-    thin_edge = BorderPropertySet(width=10, style=BorderPropertySet.SINGLE)
-    thin_frame = FramePropertySet(thin_edge,
-                                  thin_edge,
-                                  thin_edge,
-                                  thin_edge)
+        table.row(("", "Total cost", _format_money(cart.total)), style=BOLD)
 
-    # based on twirps or 567/cm.
-    table = Table(567, 3118, 709)
+        for writein in cart.cartwriteinitem_set.all():
+            table.row(("", pdf.printable(f"{writein.name} -- {writein.code}"), ""))
 
-    # header
-    header_props = ParagraphPropertySet(alignment=3)
+        for virtualshop in cart.cartvirtualshopitem_set.all():
+            table.row((str(virtualshop.quantity), pdf.printable(f"{virtualshop.name} -- VS"), ""))
 
-    c2_para = Paragraph(ss.ParagraphStyles.Normal, header_props)
-    c2_para.append(u'No.')
-    c2 = Cell(c2_para, thin_frame)
-
-    c3_para = Paragraph(ss.ParagraphStyles.Normal, header_props)
-    c3_para.append(u'Product')
-    c3 = Cell(c3_para, thin_frame)
-
-    c4_para = Paragraph(ss.ParagraphStyles.Normal, header_props)
-    c4_para.append(u'Cost')
-    c4 = Cell(c4_para, thin_frame)
-    table.AddRow(c2, c3, c4)
-
-    # list
-    for cart_item in cart.cartitem_set.all().order_by('product__picking_order',
-                                                      'product__aisle',
-                                                      'product__sort_name'):
-        centre_props = ParagraphPropertySet(alignment=3)
-
-        c2_para = Paragraph(centre_props)
-        if cart_item.cart_bundle:
-            c2_para.append(u"PnM")
-        else:
-            c2_para.append(unicode(cart_item.quantity))
-        c2 = Cell(c2_para, thin_frame)
-
-        c3_para = Paragraph(ss.ParagraphStyles.Normal)
-        c3_para.append(unicode(cart_item.product.order_name))
-
-        if cart_item.product.bundle:
-            c3_para.append(u": ")
-            for bundle_item in cart_item.cart_bundle.cartitem_set.all():
-                c3_para.append(unicode(bundle_item.product.order_name))
-                c3_para.append(u" x " + unicode(bundle_item.quantity) + u", ")
-        c3 = Cell(c3_para, thin_frame)
-
-        cost_props = ParagraphPropertySet(alignment=2)
-
-        c4_para = Paragraph(cost_props)
-        c4_para.append(unicode(cart_item.line_total))
-        c4 = Cell(c4_para, thin_frame)
-        table.AddRow(c2, c3, c4)
-
-    # table footer
-    c1_para = Paragraph(ss.ParagraphStyles.Heading2Short,
-                        ParagraphPropertySet(alignment=2))
-    c1_para.append(u'Total cost')
-    c1 = Cell(c1_para, thin_frame, span=2)
-
-    c2_para = Paragraph(ParagraphPropertySet(alignment=2))
-    c2_para.append(unicode(cart.total))
-    c2 = Cell(c2_para, thin_frame)
-    table.AddRow(c1, c2)
-
-    # write ins
-    for writein_item in cart.cartwriteinitem_set.all():
-        centre_props = ParagraphPropertySet(alignment=3)
-
-        c2_para = Paragraph(centre_props)
-        # c2_para.append(unicode(cart_item.quantity))
-        c2 = Cell(c2_para, thin_frame)
-
-        c3_para = Paragraph(ss.ParagraphStyles.Normal)
-        c3_para.append(u"{0} -- {1}".format(unicode(writein_item.name),
-                                            unicode(writein_item.code)))
-        c3 = Cell(c3_para, thin_frame)
-
-        cost_props = ParagraphPropertySet(alignment=2)
-
-        c4_para = Paragraph(cost_props)
-        # c4_para.append(unicode(cart_item.line_total))
-        c4 = Cell(c4_para, thin_frame)
-        table.AddRow(c2, c3, c4)
-
-    # virtual shop items.
-    for virtualshop_item in cart.cartvirtualshopitem_set.all():
-        centre_props = ParagraphPropertySet(alignment=3)
-
-        c2_para = Paragraph(centre_props)
-        c2_para.append(unicode(virtualshop_item.quantity))
-        c2 = Cell(c2_para, thin_frame)
-
-        c3_para = Paragraph(ss.ParagraphStyles.Normal)
-        c3_para.append(unicode(virtualshop_item.name) + u" -- VS")
-        c3 = Cell(c3_para, thin_frame)
-
-        cost_props = ParagraphPropertySet(alignment=2)
-
-        c4_para = Paragraph(cost_props)
-        # c4_para.append(unicode(cart_item.line_total))
-        c4 = Cell(c4_para, thin_frame)
-        table.AddRow(c2, c3, c4)
-
-    section.append(table)
-
-    section.append(Paragraph())
-
-    rtf_doc = StringIO()
-
-    document_renderer = Renderer()
-    document_renderer.Write(doc, rtf_doc)
-
-    return rtf_doc
-
-
-def makeReportStylesheet():
-    result = StyleSheet()
-
-    NormalText = TextStyle(TextPropertySet(result.Fonts.Arial, 16))
-
-    ps = ParagraphStyle('Normal',
-                        NormalText.Copy(),
-                        ParagraphPropertySet(space_before=30, space_after=30))
-    result.ParagraphStyles.append(ps)
-
-    ps = ParagraphStyle('Normal Short',
-                        NormalText.Copy())
-    result.ParagraphStyles.append(ps)
-
-    NormalText.textProps.size = 24
-    ps = ParagraphStyle('Heading 1',
-                        NormalText.Copy(),
-                        ParagraphPropertySet(space_before=30, space_after=60))
-    result.ParagraphStyles.append(ps)
-
-    NormalText.textProps.size = 12
-    NormalText.textProps.bold = True
-    ps = ParagraphStyle('Heading 2',
-                        NormalText.Copy(),
-                        ParagraphPropertySet(space_before=39, space_after=60))
-    result.ParagraphStyles.append(ps)
-
-    NormalText.textProps.size = 16
-    NormalText.textProps.bold = True
-    ps = ParagraphStyle('Heading 2 Short',
-                        NormalText.Copy())
-
-    result.ParagraphStyles.append(ps)
-
-    return result
+    buffer = BytesIO(bytes(pdf.output()))
+    return buffer
