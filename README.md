@@ -66,13 +66,13 @@ Ensure there's `.env.prod` file set out as above.
 Run:
 
 ```sh
-docker-compose -f docker-compose.prod.yml --env-file ./.env.prod up --build -d
+docker compose -f docker-compose.prod.yml --env-file ./.env.prod up --build -d
 ```
 
 The app container does not apply database migrations when it starts. On a new deployment, and after any update that adds migrations, run them yourself:
 
 ```sh
-docker-compose -f docker-compose.prod.yml --env-file ./.env.prod run --rm --entrypoint python app manage.py migrate
+docker compose -f docker-compose.prod.yml --env-file ./.env.prod run --rm --entrypoint python app manage.py migrate
 ```
 
 On a new deployment, create the first admin user the same way, with `createsuperuser` in place of `migrate`. The admin is at `/admin/`.
@@ -84,7 +84,7 @@ On a new deployment, create the first admin user the same way, with `createsuper
 Use the database in docker-compose.yml:
 
 ```sh
-docker-compose -f docker-compose.yml up db
+docker compose -f docker-compose.yml up db
 ```
 
 Start the Django development server, with uv loading the settings from `.env.dev`:
@@ -110,7 +110,7 @@ Ensure nginx config in `docker-compose.yml` points to `nginx.dev` directory.
 Start services:
 
 ```sh
-docker-compose -f docker-compose.yml up db app nginx
+docker compose -f docker-compose.yml up db app nginx
 ```
 
 #### Running tests

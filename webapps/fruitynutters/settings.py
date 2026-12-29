@@ -65,6 +65,17 @@ STATICFILES_DIRS = [os.path.join(BASE_DIR, "www")]
 # session age - one year
 SESSION_COOKIE_AGE = 31536000
 
+# Outside development the site is only served over HTTPS, so tell browsers
+# never to send the session or CSRF cookie over plain HTTP. Development
+# (DEBUG on) is served over plain HTTP and needs them sent.
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
+
+# nginx redirects HTTP to HTTPS and sends the HSTS header. It forwards plain
+# HTTP to Django, which therefore cannot do either itself: turning on
+# SECURE_SSL_REDIRECT here would redirect forever.
+SILENCED_SYSTEM_CHECKS = ["security.W004", "security.W008"]
+
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
@@ -82,12 +93,14 @@ TEMPLATES = [
 ]
 
 MIDDLEWARE = [
+    "django.middleware.security.SecurityMiddleware",
     "debug_toolbar.middleware.DebugToolbarMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 
 # CSS uses `.information` class; Django's default INFO.tag is `info`.
