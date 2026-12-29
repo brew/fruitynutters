@@ -312,3 +312,24 @@ class CustomAdminTestCase(TestCase):
         response = self.client.get("/admin/")
         self.assertContains(response, "Fruity Nutters administration")
         self.assertContains(response, "Fruity Nutters Admin")
+
+
+class AdminDocsTestCase(TestCase):
+    def setUp(self):
+        self.client.force_login(
+            get_user_model().objects.create_superuser("docs-admin", "docs@example.com", "pw")
+        )
+
+    def test_admin_documentation_is_available(self):
+        response = self.client.get("/admin/doc/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateNotUsed(response, "admin_doc/missing_docutils.html")
+
+    def test_model_documentation_renders(self):
+        for url in ("/admin/doc/models/", "/admin/doc/models/catalogue.item/", "/admin/doc/views/"):
+            with self.subTest(url=url):
+                response = self.client.get(url)
+
+                self.assertEqual(response.status_code, 200)
+                self.assertTemplateNotUsed(response, "admin_doc/missing_docutils.html")
