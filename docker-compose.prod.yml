@@ -57,7 +57,9 @@ services:
   certbot:
     depends_on:
       - nginx
-    image: certbot/dns-digitalocean
+    # Pinned: an untagged image is only downloaded once and then never
+    # updates. Bump this to move to a newer certbot.
+    image: certbot/dns-digitalocean:v5.12.1
     restart: always
     volumes:
       - ./volumes/certbot:/etc/letsencrypt
