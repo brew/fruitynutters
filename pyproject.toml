@@ -10,6 +10,7 @@ dependencies = [
     "psycopg[binary]>=3.2",
     "gunicorn",
     "fpdf2",
+    "docutils>=0.23.2",
 ]
 
 [dependency-groups]
