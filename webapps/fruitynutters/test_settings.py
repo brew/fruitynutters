@@ -30,3 +30,8 @@ from fruitynutters.settings import *  # noqa: F403
 # Use the in-memory mail backend so tests can introspect mail.outbox without
 # per-test @override_settings(EMAIL_BACKEND=...) decoration.
 EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
+
+# The test client and the browser tests' live server speak plain HTTP, where
+# a browser would not send back a secure-only cookie.
+SESSION_COOKIE_SECURE = False
+CSRF_COOKIE_SECURE = False
