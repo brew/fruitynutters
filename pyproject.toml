@@ -1,0 +1,76 @@
+[project]
+name = "fruitynutters"
+version = "0.1.0"
+description = "Fruity Nutters food cooperative ordering site"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "django>=6.0,<6.1",
+    "django-environ",
+    "django-debug-toolbar>=5.0,<6.0",
+    "psycopg[binary]>=3.2",
+    "gunicorn",
+    "fpdf2",
+]
+
+[dependency-groups]
+dev = [
+    "pytest",
+    "pytest-django",
+    "pypdf",
+    "ruff",
+]
+# Browser tests, run on demand: `uv run --group e2e pytest -m e2e`.
+e2e = [
+    "pytest-playwright",
+]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "fruitynutters.test_settings"
+python_files = ["tests.py", "test_*.py", "*_tests.py"]
+pythonpath = ["webapps"]
+markers = ["e2e: browser tests, run on demand with `-m e2e`"]
+# Skipped by default; a `-m e2e` on the command line overrides this.
+addopts = "-m 'not e2e'"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+# Django-generated migration files are mostly auto-maintained; lint churn
+# there swamps any real signal.
+extend-exclude = ["webapps/fruitynutters/**/migrations/*.py"]
+
+[tool.ruff.lint]
+select = [
+    "E",     # pycodestyle errors
+    "W",     # pycodestyle warnings
+    "F",     # pyflakes
+    "I",     # isort
+    "B",     # flake8-bugbear
+    "UP",    # pyupgrade
+    "DJ",    # flake8-django
+    "SIM",   # flake8-simplify
+    "RUF",   # ruff-specific rules
+]
+ignore = [
+    # DJ001: CharField/TextField with null=True is a Django anti-pattern,
+    # but every fix needs a data migration to backfill NULLs as "". Leaving
+    # the existing schema alone; revisit as its own piece of work.
+    "DJ001",
+    # DJ012: cosmetic method/field ordering inside Django models. Not worth
+    # reshuffling working code over.
+    "DJ012",
+    # RUF012: flags ModelAdmin.list_display = (...), search_fields = [...],
+    # and similar — Django's admin API is built on class-level mutable
+    # containers. Requiring ClassVar annotations everywhere is churn.
+    "RUF012",
+    # RUF002: complains about visually-ambiguous unicode chars in docstrings
+    # (e.g. "×" vs "x"). Typographically correct characters in prose are
+    # fine; the anti-grep argument doesn't apply to a docstring.
+    "RUF002",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Test files are allowed to be a little scruffier.
+# RUF001: the Unicode tests use curly quotes and dashes on purpose.
+"**/tests.py" = ["E501", "RUF001"]
+"**/e2e/test_*.py" = ["RUF001"]

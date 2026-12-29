@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% load staticfiles %}
+{% load static %}
 
 {% block title %}: {{ aisle.name }}{% endblock %}
 
@@ -35,12 +35,12 @@
                     {% if not item.organic %}
                         <img src="{% static 'furniture/non_organicx2.png' %}" width="49" height="12" alt="Not Organic" />
                     {% endif %}
-                    {% ifequal item.price_change 'increase' %}
+                    {% if item.price_change == 'increase' %}
                         <img src="{% static 'furniture/price_increase_arrow.png' %}" width="10" height="12" alt="Price increase" />
-                    {% endifequal %}
-                    {% ifequal item.price_change 'decrease'  %}
+                    {% endif %}
+                    {% if item.price_change == 'decrease' %}
                         <img src="{% static 'furniture/price_decrease_arrow.png' %}" width="10" height="12" alt="Price decrease" />
-                    {% endifequal %}
+                    {% endif %}
                     {% if item.new_changed  %}
                         <img src="{% static 'furniture/new_product_star.png' %}" width="9" height="12" alt="New product" />
                     {% endif %}</span></div>
